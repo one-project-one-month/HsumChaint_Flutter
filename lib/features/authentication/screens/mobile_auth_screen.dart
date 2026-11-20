@@ -113,16 +113,19 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
                     ),
                   ] else ...[
                     _field(
-                      'အီးမေးလ်',
+                      'အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ်',
                       auth.emailController,
                       required: true,
-                      keyboard: TextInputType.emailAddress,
+                      keyboard: TextInputType.text,
                       validator: (v) {
                         if (v == null || v.trim().isEmpty) {
-                          return 'ကျေးဇူးပြု၍ အီးမေးလ် ဖြည့်စွက်ပေးပါ။';
+                          return 'ကျေးဇူးပြု၍ အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ် ဖြည့်စွက်ပေးပါ။';
                         }
-                        if (!GetUtils.isEmail(v.trim())) {
-                          return 'မှန်ကန်သော အီးမေးလ်လိပ်စာ ဖြစ်ရပါမည်။';
+                        final val = v.trim();
+                        final isEmail = GetUtils.isEmail(val);
+                        final isPhone = RegExp(r'^\+?[0-9]{7,15}$').hasMatch(val);
+                        if (!isEmail && !isPhone) {
+                          return 'မှန်ကန်သော အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ် ဖြစ်ရပါမည်။';
                         }
                         return null;
                       },

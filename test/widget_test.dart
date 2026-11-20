@@ -442,7 +442,7 @@ void main() {
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
       expect(find.text('ဝင်ရောက်ရန်'), findsOneWidget);
-      expect(find.text('အီးမေးလ်'), findsOneWidget);
+      expect(find.text('အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ်'), findsOneWidget);
       expect(find.textContaining('OTP'), findsNothing);
       await tester.tap(find.text('အကောင့်သစ်'));
       await tester.pumpAndSettle();

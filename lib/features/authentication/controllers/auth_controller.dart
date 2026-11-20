@@ -181,7 +181,7 @@ class AuthController extends GetxController {
     if (identifier.isEmpty || password.isEmpty) {
       DialogHelper.showErrorSnackbar(
         title: 'Missing fields',
-        message: 'Email and password are required.',
+        message: 'Email or phone number and password are required.',
       );
       return;
     }

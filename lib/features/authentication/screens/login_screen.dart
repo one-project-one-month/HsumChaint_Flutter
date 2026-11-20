@@ -40,7 +40,7 @@ class LoginScreen extends GetView<AuthController> {
             28.h,
 
             const Text(
-              'Email',
+              'Email or Phone Number',
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.w500,
@@ -56,9 +56,9 @@ class LoginScreen extends GetView<AuthController> {
 
             CustomInputTextField(
               controller: controller.emailController,
-              keyboardType: TextInputType.emailAddress,
+              keyboardType: TextInputType.text,
               textStyle: const TextStyle(fontSize: 16, color: Colors.black),
-              hintText: 'Enter your email',
+              hintText: 'Enter your email or phone number',
               hintStyle: const TextStyle(
                 fontSize: 16,
                 color: _hintColor,
@@ -154,18 +154,20 @@ class LoginScreen extends GetView<AuthController> {
                 text: 'Login',
                 isLoading: controller.isLoading.value,
                 onPressed: () {
-                  final email = controller.emailController.text.trim();
+                  final identifier = controller.emailController.text.trim();
                   final password = controller.passwordController.text.trim();
 
-                  if (email.isEmpty) {
-                    Get.snackbar('Required', 'Email is required');
+                  if (identifier.isEmpty) {
+                    Get.snackbar('Required', 'Email or phone number is required');
                     return;
                   }
 
-                  if (!GetUtils.isEmail(email)) {
+                  final isEmail = GetUtils.isEmail(identifier);
+                  final isPhone = RegExp(r'^\+?[0-9]{7,15}$').hasMatch(identifier);
+                  if (!isEmail && !isPhone) {
                     Get.snackbar(
                       'Invalid',
-                      'Please enter a valid email address',
+                      'Please enter a valid email or phone number',
                     );
                     return;
                   }
