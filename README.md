@@ -31,7 +31,7 @@ Certificates are never bypassed by the client.
 
 ## Implemented
 
-- Burmese donor/monk authentication, registration and role-specific five-tab shell.
+- Burmese donor/monk authentication (supporting login via email or phone number), registration and role-specific five-tab shell.
 - Calendar with month navigation, monastery/status filters, daily offerings and pending review count.
 - Paginated donor history and monastery operations, one-time and monthly recurring
   requests, manual entries and batch entry queue.
