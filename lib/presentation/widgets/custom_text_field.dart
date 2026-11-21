@@ -21,6 +21,7 @@ class CustomInputTextField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
 
   // UI
+  final String? labelText;
   final String? hintText;
   final TextStyle? hintStyle;
   final TextStyle? textStyle;
@@ -67,6 +68,7 @@ class CustomInputTextField extends StatelessWidget {
     this.inputFormatters,
 
     // UI
+    this.labelText,
     this.hintText,
     this.hintStyle,
     this.textStyle,
@@ -125,6 +127,7 @@ class CustomInputTextField extends StatelessWidget {
         decoration: InputDecoration(
           filled: true,
           fillColor: fillColor ?? Theme.of(context).colorScheme.surface,
+          labelText: labelText,
           hintText: hintText,
           hintStyle: hintStyle,
           contentPadding: contentPadding,

@@ -108,7 +108,8 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
             10.h,
             PasswordField(
               controller: newPasswordController,
-              hintText: 'Enter your new password',
+              labelText: 'စကားဝှက်အသစ်',
+              hintText: 'စကားဝှက်အသစ် ရိုက်ထည့်ပါ',
               isVisible: isNewPasswordVisible,
               onToggle: () {
                 setState(() {
@@ -121,7 +122,8 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
             10.h,
             PasswordField(
               controller: confirmPasswordController,
-              hintText: 'Enter your password',
+              labelText: 'စကားဝှက် အတည်ပြုရန်',
+              hintText: 'စကားဝှက်ကို ထပ်မံရိုက်ထည့်ပါ',
               isVisible: isConfirmPasswordVisible,
               onToggle: () {
                 setState(() {
@@ -140,12 +142,14 @@ class PasswordField extends StatelessWidget {
   const PasswordField({
     super.key,
     required this.controller,
+    this.labelText,
     required this.hintText,
     required this.isVisible,
     required this.onToggle,
   });
 
   final TextEditingController controller;
+  final String? labelText;
   final String hintText;
   final bool isVisible;
   final VoidCallback onToggle;
@@ -155,6 +159,7 @@ class PasswordField extends StatelessWidget {
     return CustomInputTextField(
       controller: controller,
       textStyle: const TextStyle(fontSize: 16, color: Colors.black),
+      labelText: labelText,
       hintText: hintText,
       hintStyle: const TextStyle(
         fontSize: 16,
@@ -169,6 +174,7 @@ class PasswordField extends StatelessWidget {
       obscureText: !isVisible,
       showClearButton: false,
       suffixIcon: IconButton(
+        tooltip: 'စကားဝှက် ပြမည် / ဝှက်မည်',
         onPressed: onToggle,
         icon: Icon(
           isVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,

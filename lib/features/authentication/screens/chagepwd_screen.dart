@@ -144,7 +144,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             10.h,
             PasswordField(
               controller: currentPasswordController,
-              hintText: 'Enter your current password',
+              labelText: 'လက်ရှိ စကားဝှက်',
+              hintText: 'လက်ရှိ စကားဝှက် ရိုက်ထည့်ပါ',
               isVisible: isCurrentPasswordVisible,
               onToggle: () {
                 setState(() {
@@ -157,7 +158,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             10.h,
             PasswordField(
               controller: newPasswordController,
-              hintText: 'Enter your new password',
+              labelText: 'စကားဝှက်အသစ်',
+              hintText: 'စကားဝှက်အသစ် ရိုက်ထည့်ပါ',
               isVisible: isNewPasswordVisible,
               onToggle: () {
                 setState(() {
@@ -170,7 +172,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             10.h,
             PasswordField(
               controller: confirmPasswordController,
-              hintText: 'Enter your new password again',
+              labelText: 'စကားဝှက် အတည်ပြုရန်',
+              hintText: 'စကားဝှက်အသစ် ထပ်မံရိုက်ထည့်ပါ',
               isVisible: isConfirmPasswordVisible,
               onToggle: () {
                 setState(() {
@@ -210,7 +213,8 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 letterSpacing: 4,
                 color: Colors.black,
               ),
-              hintText: 'Enter 6-digit OTP',
+              labelText: 'အတည်ပြုကုဒ် (OTP)',
+              hintText: 'ဂဏန်း ၆ လုံးပါ ကုဒ် ရိုက်ထည့်ပါ',
               hintStyle: const TextStyle(
                 fontSize: 16,
                 letterSpacing: 0,

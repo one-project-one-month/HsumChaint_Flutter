@@ -60,7 +60,8 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
               controller: emailController,
               keyboardType: TextInputType.emailAddress,
               textStyle: const TextStyle(fontSize: 16, color: Colors.black),
-              hintText: 'Enter your email address',
+              labelText: 'အီးမေးလ်',
+              hintText: 'အီးမေးလ်လိပ်စာ ရိုက်ထည့်ပါ',
               hintStyle: const TextStyle(
                 fontSize: 16,
                 color: AuthColors.hint,
@@ -132,6 +133,7 @@ class PasswordPageWrapper extends StatelessWidget {
                 Row(
                   children: [
                     IconButton(
+                      tooltip: 'နောက်သို့',
                       onPressed: () => context.pop(),
                       icon: const Icon(
                         Icons.arrow_back_ios_new,

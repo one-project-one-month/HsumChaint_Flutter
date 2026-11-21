@@ -102,7 +102,7 @@ class _RegisterTypeCard extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Image.asset(icon, color: _iconColor),
+              Image.asset(icon, color: _iconColor, excludeFromSemantics: true),
               const SizedBox(height: 10),
               Text(
                 label,
