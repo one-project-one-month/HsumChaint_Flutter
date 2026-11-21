@@ -28,18 +28,10 @@ Future<bool> showDonationForm(
   List<Monastery> mine, {
   Monastery? selected,
 }) async =>
-    await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: false,
-      clipBehavior: Clip.antiAlias,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (_) => FractionallySizedBox(
-        heightFactor: .94,
-        child: ScaffoldMessenger(
+    await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute<bool>(
+        fullscreenDialog: true,
+        builder: (_) => ScaffoldMessenger(
           child: DonationForm(
             repo: repo,
             user: user,
@@ -289,8 +281,7 @@ class _DonationFormState extends State<DonationForm> {
                     ),
                     Text(
                       'ရွေးထားသည့်ရက် မရှိသောလတွင် လ၏နောက်ဆုံးရက်ကို သုံးပါမည်။',
-                      style: TextStyle(
-                        fontSize: 12,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
                       ),
                     ),
