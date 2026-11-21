@@ -249,6 +249,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 destinations: [
                   for (var i = 0; i < tabs.length; i++)
                     NavigationDestination(
+                      tooltip: '',
                       icon: i == 3
                           ? Badge(
                               isLabelVisible: _unread > 0,

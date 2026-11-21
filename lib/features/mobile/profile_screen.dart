@@ -434,7 +434,7 @@ class ThemeModeCard extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final compact =
-                    constraints.maxWidth < 280 ||
+                    constraints.maxWidth < 360 ||
                     MediaQuery.textScalerOf(context).scale(14) > 20;
                 return Obx(() {
                   if (compact) {
@@ -443,13 +443,16 @@ class ThemeModeCard extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         for (final (mode, label, icon) in _options)
-                          ChoiceChip(
-                            label: Text(label),
-                            avatar: Icon(icon, size: 18),
-                            selected: controller.themeMode == mode,
-                            showCheckmark: false,
-                            onSelected: (_) =>
-                                _select(context, controller, mode),
+                          Tooltip(
+                            message: label,
+                            child: ChoiceChip(
+                              label: Text(label),
+                              avatar: Icon(icon, size: 18),
+                              selected: controller.themeMode == mode,
+                              showCheckmark: false,
+                              onSelected: (_) =>
+                                  _select(context, controller, mode),
+                            ),
                           ),
                       ],
                     );
@@ -461,11 +464,8 @@ class ThemeModeCard extends StatelessWidget {
                         ButtonSegment<ThemeMode>(
                           value: mode,
                           icon: Icon(icon, size: 18),
-                          label: Text(
-                            label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                          tooltip: label,
+                          label: Semantics(label: label, child: Text(label)),
                         ),
                     ],
                     selected: {controller.themeMode},
