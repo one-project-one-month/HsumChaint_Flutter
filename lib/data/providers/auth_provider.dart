@@ -5,10 +5,11 @@ import '../services/api_service.dart';
 class AuthProvider {
   final ApiService _api = Get.find<ApiService>();
 
-  Future<Response<dynamic>> login(String identifier, String password) => _api.post(
-    '/api/v1/auth/login',
-    data: {'identifier': identifier, 'password': password},
-  );
+  Future<Response<dynamic>> login(String identifier, String password) =>
+      _api.post(
+        '/api/v1/auth/login',
+        data: {'identifier': identifier, 'password': password},
+      );
 
   Future<Response<dynamic>> signupUser({
     String? phone,
@@ -61,11 +62,7 @@ class AuthProvider {
     required String purpose,
   }) => _api.post(
     '/api/v1/auth/otp/request',
-    data: {
-      'destination': destination,
-      'channel': channel,
-      'purpose': purpose,
-    },
+    data: {'destination': destination, 'channel': channel, 'purpose': purpose},
   );
 
   Future<Response<dynamic>> verifyOtp({
@@ -98,11 +95,7 @@ class AuthProvider {
     required String newPassword,
   }) => _api.post(
     '/api/v1/auth/reset-password',
-    data: {
-      'email': email,
-      'otp': otp,
-      'newPassword': newPassword,
-    },
+    data: {'email': email, 'otp': otp, 'newPassword': newPassword},
   );
 
   Future<Response<dynamic>> requestChangePasswordOtp() =>
@@ -121,8 +114,6 @@ class AuthProvider {
     },
   );
 
-  Future<Response<dynamic>> logout({String? refreshToken}) => _api.post(
-    '/api/v1/auth/logout',
-    data: {'refreshToken': refreshToken},
-  );
+  Future<Response<dynamic>> logout({String? refreshToken}) =>
+      _api.post('/api/v1/auth/logout', data: {'refreshToken': refreshToken});
 }

@@ -1,3 +1,4 @@
+import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -40,7 +41,10 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
     final confirmPassword = confirmPasswordController.text.trim();
 
     if (email.isEmpty || otp.isEmpty) {
-      Get.snackbar('Error', 'Missing email or OTP code. Please request OTP again.');
+      Get.snackbar(
+        'Error',
+        'Missing email or OTP code. Please request OTP again.',
+      );
       return;
     }
 
@@ -50,10 +54,7 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
     }
 
     if (newPassword.length < 6) {
-      Get.snackbar(
-        'Invalid',
-        'Password must be at least 6 characters',
-      );
+      Get.snackbar('Invalid', 'Password must be at least 6 characters');
       return;
     }
 
@@ -149,9 +150,6 @@ class PasswordField extends StatelessWidget {
   final bool isVisible;
   final VoidCallback onToggle;
 
-  static const _fieldBorderColor = Color(0xFFB9852B);
-  static const _hintColor = Color(0xFF9B9B9B);
-
   @override
   Widget build(BuildContext context) {
     return CustomInputTextField(
@@ -160,12 +158,12 @@ class PasswordField extends StatelessWidget {
       hintText: hintText,
       hintStyle: const TextStyle(
         fontSize: 16,
-        color: _hintColor,
+        color: AuthColors.hint,
         fontWeight: FontWeight.w400,
       ),
       fillColor: Colors.transparent,
-      borderColor: _fieldBorderColor,
-      focusedBorderColor: _fieldBorderColor,
+      borderColor: AuthColors.fieldBorder,
+      focusedBorderColor: AuthColors.fieldBorder,
       borderRadius: 10,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       obscureText: !isVisible,
@@ -214,7 +212,7 @@ class PasswordUpdatedBottomSheet extends StatelessWidget {
                 width: 58,
                 height: 58,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF08C85A),
+                  color: Color(0xFF15803D),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check, color: Colors.white, size: 34),

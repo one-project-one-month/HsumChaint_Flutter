@@ -38,7 +38,10 @@ class AuthRepository {
     );
   }
 
-  Future<(Failure?, UserModel?)> login(String identifier, String password) async {
+  Future<(Failure?, UserModel?)> login(
+    String identifier,
+    String password,
+  ) async {
     try {
       final response = await _provider.login(identifier, password);
       return await _handleSessionResponse(response);
@@ -138,7 +141,8 @@ class AuthRepository {
     required String destination,
     String channel = 'EMAIL',
     required String purpose,
-  }) => requestOtp(destination: destination, channel: channel, purpose: purpose);
+  }) =>
+      requestOtp(destination: destination, channel: channel, purpose: purpose);
 
   Future<(Failure?, bool)> forgotPassword(String email) async {
     try {

@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 /// widget definitions. The layout and colors mirror the original designs.
 abstract final class AuthColors {
   static const Color background = Color(0xFFF6F2EC);
-  static const Color brand = Color(0xFFB45A09);
+  static const Color brand = Color(0xFFA14F06);
   static const Color glow = Color(0xFFF2CC87);
-  static const Color fieldBorder = Color(0xFFB9852B);
-  static const Color hint = Color(0xFF9B9B9B);
+  static const Color fieldBorder = Color(0xFF8A7868);
+  static const Color hint = Color(0xFF706862);
   static const Color required = Color(0xFFFF4D4F);
 }
 

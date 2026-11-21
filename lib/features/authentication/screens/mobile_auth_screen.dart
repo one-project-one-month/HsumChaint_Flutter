@@ -123,7 +123,9 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
                         }
                         final val = v.trim();
                         final isEmail = GetUtils.isEmail(val);
-                        final isPhone = RegExp(r'^\+?[0-9]{7,15}$').hasMatch(val);
+                        final isPhone = RegExp(
+                          r'^\+?[0-9]{7,15}$',
+                        ).hasMatch(val);
                         if (!isEmail && !isPhone) {
                           return 'မှန်ကန်သော အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ် ဖြစ်ရပါမည်။';
                         }
@@ -164,7 +166,8 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
                     Align(
                       alignment: Alignment.centerRight,
                       child: TextButton(
-                        onPressed: () => context.push(AppRoutes.forgotPasswordPath),
+                        onPressed: () =>
+                            context.push(AppRoutes.forgotPasswordPath),
                         child: const Text('စကားဝှက် မေ့နေပါသလား။'),
                       ),
                     ),
@@ -195,27 +198,24 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
                       ),
                     ],
                   ],
-                  Obx(
-                    () {
-                      final busy =
-                          auth.isLoading.value || auth.isOtpLoading.value;
-                      return FilledButton(
-                        onPressed: busy ? null : _submit,
-                        child: busy
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child:
-                                    CircularProgressIndicator(strokeWidth: 2),
-                              )
-                            : Text(
-                                widget.register
-                                    ? 'အကောင့်ဖွင့်ရန်'
-                                    : 'ဝင်ရောက်ရန်',
-                              ),
-                      );
-                    },
-                  ),
+                  Obx(() {
+                    final busy =
+                        auth.isLoading.value || auth.isOtpLoading.value;
+                    return FilledButton(
+                      onPressed: busy ? null : _submit,
+                      child: busy
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              widget.register
+                                  ? 'အကောင့်ဖွင့်ရန်'
+                                  : 'ဝင်ရောက်ရန်',
+                            ),
+                    );
+                  }),
                   const SizedBox(height: 28),
                 ],
               ),
@@ -240,7 +240,8 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
       keyboardType: keyboard,
       inputFormatters: inputFormatters,
       decoration: InputDecoration(labelText: label),
-      validator: validator ??
+      validator:
+          validator ??
           ((v) => required && (v == null || v.trim().isEmpty)
               ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။'
               : null),
@@ -264,11 +265,7 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
       if (otpSent && mounted) {
         context.push(
           AppRoutes.optPath,
-          extra: {
-            'destination': email,
-            'purpose': 'REGISTER',
-            'isMonk': _monk,
-          },
+          extra: {'destination': email, 'purpose': 'REGISTER', 'isMonk': _monk},
         );
       }
     } finally {

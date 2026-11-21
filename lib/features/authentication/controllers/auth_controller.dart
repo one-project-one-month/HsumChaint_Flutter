@@ -13,11 +13,13 @@ class AuthController extends GetxController {
     this._authRepository, {
     FlutterSecureStorage? secureStorage,
     String? initialSession,
-  }) : _secureStorage = secureStorage ??
+  }) : _secureStorage =
+           secureStorage ??
            (Get.isRegistered<FlutterSecureStorage>()
                ? Get.find<FlutterSecureStorage>()
                : const FlutterSecureStorage()),
-       _initialSession = initialSession ??
+       _initialSession =
+           initialSession ??
            (Get.isRegistered<String>(tag: 'initial_session')
                ? Get.find<String>(tag: 'initial_session')
                : null);
@@ -29,8 +31,9 @@ class AuthController extends GetxController {
   final FlutterSecureStorage _secureStorage;
   final String? _initialSession;
 
-  SharedPreferences? get _prefs =>
-      Get.isRegistered<SharedPreferences>() ? Get.find<SharedPreferences>() : null;
+  SharedPreferences? get _prefs => Get.isRegistered<SharedPreferences>()
+      ? Get.find<SharedPreferences>()
+      : null;
 
   final RxBool isLoading = false.obs;
   final RxBool isOtpLoading = false.obs;
@@ -306,12 +309,14 @@ class AuthController extends GetxController {
       confirmTextColor: Colors.redAccent,
       onConfirm: () async {
         final refreshToken = currentUser.value?.refreshToken;
-        final (failure, ok) =
-            await _authRepository.logout(refreshToken: refreshToken);
+        final (failure, ok) = await _authRepository.logout(
+          refreshToken: refreshToken,
+        );
         if (failure != null || !ok) {
           DialogHelper.showErrorSnackbar(
             title: 'ထွက်၍ မရပါ',
-            message: failure?.message ??
+            message:
+                failure?.message ??
                 'အင်တာနက်လိုင်း ချိတ်ဆက်၍ မရပါ။ လိုင်းကောင်းမှ ပြန်လည်ကြိုးစားပါ။',
           );
           return;
@@ -395,7 +400,9 @@ class AuthController extends GetxController {
     if (failure != null || !ok) {
       DialogHelper.showErrorSnackbar(
         title: 'အတည်ပြု မအောင်မြင်ပါ',
-        message: failure?.message ?? 'အတည်ပြုကုဒ် မှန်ကန်မှု မရှိပါ။ ပြန်လည် စစ်ဆေးပေးပါ။',
+        message:
+            failure?.message ??
+            'အတည်ပြုကုဒ် မှန်ကန်မှု မရှိပါ။ ပြန်လည် စစ်ဆေးပေးပါ။',
       );
       return false;
     }
@@ -420,7 +427,8 @@ class AuthController extends GetxController {
 
     if (failure != null || !success) {
       final msg = failure?.message ?? '';
-      final displayMessage = msg.toLowerCase().contains('wait before requesting another otp')
+      final displayMessage =
+          msg.toLowerCase().contains('wait before requesting another otp')
           ? 'ကျေးဇူးပြု၍ ခဏစောင့်ပြီးမှ နောက်တစ်ကြိမ် ကုဒ်ပြန်တောင်းပေးပါ။'
           : (failure?.message ?? 'လောလောဆယ် ကုဒ်ပြန်ပို့၍ မရသေးပါ။');
       DialogHelper.showErrorSnackbar(

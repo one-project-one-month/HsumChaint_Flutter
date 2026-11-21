@@ -16,7 +16,7 @@ class WelcomeScreen extends StatefulWidget {
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
   static const _bgColor = Color(0xFFF6F2EC);
-  static const _brandColor = Color(0xFFB45A09);
+  static const _brandColor = Color(0xFFA14F06);
   static const _glowColor = Color(0xFFF6C06B);
   static const _subtitleColor = Color(0xFF555555);
 

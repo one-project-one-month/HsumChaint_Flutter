@@ -15,7 +15,7 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   late final SplashController controller;
 
-  static const _textColor = Color(0xFFB45A09);
+  static const _textColor = Color(0xFFA14F06);
   static const _glowColor = Color(0xFFF8C16A);
 
   static const _bottomGlowDecoration = BoxDecoration(

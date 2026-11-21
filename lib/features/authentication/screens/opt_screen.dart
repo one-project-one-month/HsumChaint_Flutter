@@ -27,11 +27,8 @@ class OtpVerificationScreen extends StatefulWidget {
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
-  static const _brandColor = Color(0xFFB45A09);
-  static const _fieldBorderColor = Color(0xFFB9852B);
   static const _textColor = Color(0xFF1F1A17);
   static const _subtleTextColor = Color(0xFF3C342E);
-  static const _timerColor = Color(0xFFC8892F);
 
   final List<TextEditingController> _controllers = List.generate(
     6,
@@ -84,43 +81,44 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   void _verifyOtp() {
     if (_otp.length < 6) {
-      Get.snackbar('မမှန်ကန်ပါ', 'ဂဏန်း ၆ လုံးပါ အတည်ပြုကုဒ်ကို အပြည့်အစုံ ရိုက်ထည့်ပေးပါ');
+      Get.snackbar(
+        'မမှန်ကန်ပါ',
+        'ဂဏန်း ၆ လုံးပါ အတည်ပြုကုဒ်ကို အပြည့်အစုံ ရိုက်ထည့်ပေးပါ',
+      );
       return;
     }
 
     if (widget.purpose == 'RESET_PASSWORD') {
       context.push(
         AppRoutes.resetPasswordPath,
-        extra: {
-          'email': widget.destination,
-          'otp': _otp,
-        },
+        extra: {'email': widget.destination, 'otp': _otp},
       );
       return;
     }
 
     if (widget.purpose == 'REGISTER') {
-      _authController.completeRegistration(
-        otp: _otp,
-        isMonk: widget.isMonk,
-      ).then((success) {
-        if (success && mounted) {
-          context.go('/calendar');
-        }
-      });
+      _authController
+          .completeRegistration(otp: _otp, isMonk: widget.isMonk)
+          .then((success) {
+            if (success && mounted) {
+              context.go('/calendar');
+            }
+          });
       return;
     }
 
-    _authController.verifyOtp(
-      destination: widget.destination,
-      channel: widget.channel,
-      purpose: widget.purpose,
-      otp: _otp,
-    ).then((success) {
-      if (success && mounted) {
-        context.go('/login');
-      }
-    });
+    _authController
+        .verifyOtp(
+          destination: widget.destination,
+          channel: widget.channel,
+          purpose: widget.purpose,
+          otp: _otp,
+        )
+        .then((success) {
+          if (success && mounted) {
+            context.go('/login');
+          }
+        });
   }
 
   void _resendOtp() {
@@ -137,8 +135,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
     _startTimer();
 
-    final purpose =
-        widget.purpose == 'REGISTER' ? 'VERIFY_EMAIL' : widget.purpose;
+    final purpose = widget.purpose == 'REGISTER'
+        ? 'VERIFY_EMAIL'
+        : widget.purpose;
     _authController.resendOtp(
       destination: widget.destination,
       channel: widget.channel,
@@ -188,14 +187,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(
-                color: _fieldBorderColor,
+                color: AuthColors.fieldBorder,
                 width: 1.2,
               ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(
-                color: _fieldBorderColor,
+                color: AuthColors.fieldBorder,
                 width: 1.6,
               ),
             ),
@@ -267,7 +266,8 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                   ),
                 ),
                 const TextSpan(
-                  text: ' သို့ ပေးပို့ထားသော ဂဏန်း ၆ လုံးပါ အတည်ပြုကုဒ်ကို ရိုက်ထည့်ပေးပါ။',
+                  text:
+                      ' သို့ ပေးပို့ထားသော ဂဏန်း ၆ လုံးပါ အတည်ပြုကုဒ်ကို ရိုက်ထည့်ပေးပါ။',
                 ),
               ],
             ),
@@ -308,7 +308,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                       : 'ကုဒ် အသစ်ပြန်ပို့မည်',
                   style: TextStyle(
                     fontSize: 14,
-                    color: _secondsLeft > 0 ? _timerColor : _brandColor,
+                    color: AuthColors.brand,
                     fontWeight: FontWeight.w500,
                   ),
                 ),

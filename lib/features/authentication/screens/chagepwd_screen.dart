@@ -1,3 +1,4 @@
+import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -29,9 +30,6 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool isConfirmPasswordVisible = false;
 
   int _secondsLeft = 0;
-
-  static const _fieldBorderColor = Color(0xFFB9852B);
-  static const _hintColor = Color(0xFF9B9B9B);
 
   @override
   void dispose() {
@@ -75,15 +73,15 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     }
 
     if (otp.isEmpty || otp.length < 6) {
-      Get.snackbar('Required', 'Please enter the 6-digit OTP code sent to your email');
+      Get.snackbar(
+        'Required',
+        'Please enter the 6-digit OTP code sent to your email',
+      );
       return;
     }
 
     if (newPassword.length < 6) {
-      Get.snackbar(
-        'Invalid',
-        'Password must be at least 6 characters',
-      );
+      Get.snackbar('Invalid', 'Password must be at least 6 characters');
       return;
     }
 
@@ -102,7 +100,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     }
 
     if (currentPassword == newPassword) {
-      Get.snackbar('Invalid', 'New password cannot be the same as current password');
+      Get.snackbar(
+        'Invalid',
+        'New password cannot be the same as current password',
+      );
       return;
     }
 
@@ -187,11 +188,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       ? null
                       : _requestOtp,
                   child: Text(
-                    _secondsLeft > 0
-                        ? 'Resend (${_secondsLeft}s)'
-                        : 'Get OTP',
+                    _secondsLeft > 0 ? 'Resend (${_secondsLeft}s)' : 'Get OTP',
                     style: const TextStyle(
-                      color: Color(0xFFC05F0A),
+                      color: AuthColors.brand,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -206,19 +205,26 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),
               ],
-              textStyle: const TextStyle(fontSize: 18, letterSpacing: 4, color: Colors.black),
+              textStyle: const TextStyle(
+                fontSize: 18,
+                letterSpacing: 4,
+                color: Colors.black,
+              ),
               hintText: 'Enter 6-digit OTP',
               hintStyle: const TextStyle(
                 fontSize: 16,
                 letterSpacing: 0,
-                color: _hintColor,
+                color: AuthColors.hint,
                 fontWeight: FontWeight.w400,
               ),
               fillColor: Colors.transparent,
-              borderColor: _fieldBorderColor,
-              focusedBorderColor: _fieldBorderColor,
+              borderColor: AuthColors.fieldBorder,
+              focusedBorderColor: AuthColors.fieldBorder,
               borderRadius: 10,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 16,
+              ),
               showClearButton: false,
             ),
             12.h,
