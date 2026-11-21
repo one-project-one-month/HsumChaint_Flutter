@@ -96,7 +96,7 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = friendlyError(e);
         _isLoadingInitial = false;
       });
     }
@@ -621,7 +621,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = friendlyError(e);
         _isLoadingInitial = false;
       });
     }
@@ -1199,9 +1199,8 @@ class _InviteSheetState extends State<_InviteSheet> {
           controller: phone,
           keyboardType: TextInputType.phone,
           decoration: const InputDecoration(labelText: 'ဖုန်းနံပါတ်'),
-          validator: (v) => v?.trim().isEmpty != false
-              ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။'
-              : null,
+          validator: (v) =>
+              v?.trim().isEmpty != false ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။' : null,
         ),
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(

@@ -264,8 +264,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     for (final m in widget.mine.where(
                       (m) => m.id == monasteryId,
                     ))
-                      InputChip(
-                        label: Text(m.name),
+                      RemovableFilterChip(
+                        label: m.name,
                         onDeleted: () => setState(() {
                           monasteryId = null;
                           selectedDay = null;
@@ -273,8 +273,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         }),
                       ),
                   if (status != null)
-                    InputChip(
-                      label: Text(donationStatuses[status!]),
+                    RemovableFilterChip(
+                      label: donationStatuses[status!],
                       onDeleted: () => setState(() {
                         status = null;
                         _fetch();

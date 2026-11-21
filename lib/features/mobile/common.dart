@@ -1,8 +1,47 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/mobile_models.dart';
+import '../../data/services/api_service.dart';
+
+/// Maps network, timeout, and API errors to user-friendly Burmese messages.
+String friendlyError(Object error) {
+  if (error is ApiFailure && error.message.trim().isNotEmpty) {
+    return error.message;
+  }
+  if (error is TimeoutException) {
+    return 'ချိတ်ဆက်မှု အချိန်ကုန်သွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
+  }
+  if (error is SocketException) {
+    return 'အင်တာနက် ချိတ်ဆက်မှု မရှိပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပေးပါ။';
+  }
+  if (error is DioException) {
+    if (error.error is ApiFailure) {
+      final api = error.error as ApiFailure;
+      if (api.message.trim().isNotEmpty) return api.message;
+    }
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'ချိတ်ဆက်မှု အချိန်ကုန်သွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
+      case DioExceptionType.connectionError:
+        return 'အင်တာနက် ချိတ်ဆက်မှု မရှိပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပေးပါ။';
+      case DioExceptionType.badResponse:
+        return 'ဆာဗာမှ အချက်အလက် ရယူ၍ မရပါ။ ထပ်မံ ကြိုးစားပေးပါ။';
+      case DioExceptionType.cancel:
+        return 'လုပ်ဆောင်ချက်ကို ပယ်ဖျက်လိုက်ပါသည်။';
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.unknown:
+        break;
+    }
+  }
+  return 'အချက်အလက် ရယူရာတွင် အမှားအယွင်း ဖြစ်ပွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
+}
 
 String dateLabel(DateTime? date) => date == null
     ? 'အချိန် မသတ်မှတ်ရသေးပါ'
@@ -246,7 +285,7 @@ class LoadView<T> extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    snapshot.error.toString(),
+                    friendlyError(snapshot.error!),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -309,7 +348,7 @@ Future<bool> runAction(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      ).showSnackBar(SnackBar(content: Text(friendlyError(error))));
     }
     return false;
   }
@@ -462,6 +501,37 @@ class _TactileFeedbackWrapperState extends State<TactileFeedbackWrapper> {
       ),
     );
   }
+}
+
+/// A filter chip whose remove button is at least 44x44 with a Burmese tooltip.
+class RemovableFilterChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onDeleted;
+  const RemovableFilterChip({
+    super.key,
+    required this.label,
+    required this.onDeleted,
+  });
+
+  @override
+  Widget build(BuildContext context) => InputChip(
+    label: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
+        IconButton(
+          tooltip: 'စစ်ထုတ်မှု ဖယ်ရန်',
+          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+          padding: EdgeInsets.zero,
+          visualDensity: VisualDensity.compact,
+          icon: const Icon(Icons.close, size: 18),
+          onPressed: onDeleted,
+        ),
+      ],
+    ),
+    labelPadding: const EdgeInsets.only(left: 12),
+    padding: EdgeInsets.zero,
+  );
 }
 
 /// A consistent page introduction that wraps actions on compact screens.

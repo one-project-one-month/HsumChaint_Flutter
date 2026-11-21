@@ -80,7 +80,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = friendlyError(e);
         _isLoadingInitial = false;
       });
     }
@@ -188,16 +188,16 @@ class _DonationsScreenState extends State<DonationsScreen> {
                 ),
                 if (monasteryId != null)
                   for (final m in widget.mine.where((m) => m.id == monasteryId))
-                    InputChip(
-                      label: Text(m.name),
+                    RemovableFilterChip(
+                      label: m.name,
                       onDeleted: () {
                         setState(() => monasteryId = null);
                         _loadInitial();
                       },
                     ),
                 if (status != null)
-                  InputChip(
-                    label: Text(donationStatuses[status!]),
+                  RemovableFilterChip(
+                    label: donationStatuses[status!],
                     onDeleted: () {
                       setState(() => status = null);
                       _loadInitial();
@@ -688,7 +688,9 @@ class _ReviewSheetState extends State<_ReviewSheet> {
       TextField(
         controller: note,
         maxLines: 3,
-        decoration: const InputDecoration(labelText: 'ဆုတောင်းမေတ္တာ / မှတ်ချက်'),
+        decoration: const InputDecoration(
+          labelText: 'ဆုတောင်းမေတ္တာ / မှတ်ချက်',
+        ),
       ),
       const SizedBox(height: 20),
       Row(
@@ -698,16 +700,20 @@ class _ReviewSheetState extends State<_ReviewSheet> {
               style: OutlinedButton.styleFrom(
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
-              onPressed: () =>
-                  Navigator.pop(context, {'status': 4, 'note': note.text.trim()}),
+              onPressed: () => Navigator.pop(context, {
+                'status': 4,
+                'note': note.text.trim(),
+              }),
               child: const Text('ငြင်းပယ်ရန်'),
             ),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: FilledButton(
-              onPressed: () =>
-                  Navigator.pop(context, {'status': 1, 'note': note.text.trim()}),
+              onPressed: () => Navigator.pop(context, {
+                'status': 1,
+                'note': note.text.trim(),
+              }),
               child: const Text('လက်ခံရန်'),
             ),
           ),
@@ -754,10 +760,7 @@ class _UpdateStatusSheetState extends State<_UpdateStatusSheet> {
           for (var i = 0; i < donationStatuses.length; i++)
             DropdownMenuItem(
               value: i,
-              child: Text(
-                donationStatuses[i],
-                overflow: TextOverflow.ellipsis,
-              ),
+              child: Text(donationStatuses[i], overflow: TextOverflow.ellipsis),
             ),
         ],
         onChanged: (val) {
