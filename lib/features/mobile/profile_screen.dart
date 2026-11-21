@@ -38,7 +38,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     future = Future.wait([
       widget.repo.object('/api/v1/user/${user.id}'),
       widget.repo.object('/api/v1/user/${user.id}/settings'),
-      if (user.isMonk) widget.repo.object('/api/v1/user/${user.id}/monk-profile'),
+      if (user.isMonk)
+        widget.repo.object('/api/v1/user/${user.id}/monk-profile'),
     ]);
   }
 
@@ -92,22 +93,46 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 children: [
                   ListTile(
-                    title: const Text('ပရိုဖိုင်အချက်အလက်'),
+                    title: Text(
+                      'ပရိုဖိုင်အချက်အလက်',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     trailing: IconButton(
                       tooltip: 'ပြင်ဆင်ရန်',
                       onPressed: busy ? null : () => _editProfile(data[0]),
                       icon: const Icon(Icons.edit_outlined),
                     ),
                   ),
+                  const Divider(height: 1),
                   ListTile(
+                    dense: true,
+                    leading: Icon(
+                      Icons.phone_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     title: const Text('ဖုန်းနံပါတ်'),
                     subtitle: Text(_dash(data[0]['phoneNumber'])),
                   ),
                   ListTile(
+                    dense: true,
+                    leading: Icon(
+                      Icons.email_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     title: const Text('အီးမေးလ်'),
                     subtitle: Text(_dash(data[0]['email'])),
                   ),
                   ListTile(
+                    dense: true,
+                    leading: Icon(
+                      Icons.contact_phone_outlined,
+                      size: 20,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                     title: const Text('ဆက်သွယ်ရန်ဖုန်း'),
                     subtitle: Text(_dash(data[0]['contactPhoneNumber'])),
                   ),
@@ -119,18 +144,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   children: [
                     ListTile(
-                      title: const Text('သံဃာတော်၏ ကျောင်းတိုက်'),
+                      title: Text(
+                        'သံဃာတော်၏ ကျောင်းတိုက်',
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.bold),
+                      ),
                       trailing: IconButton(
                         tooltip: 'ကျောင်းတိုက်အချက်အလက်ပြင်ရန်',
                         onPressed: busy ? null : () => _editMonk(data[2]),
                         icon: const Icon(Icons.edit_outlined),
                       ),
                     ),
+                    const Divider(height: 1),
                     ListTile(
+                      dense: true,
+                      leading: Icon(
+                        Icons.temple_buddhist_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       title: const Text('ကျောင်းတိုက်အမည်'),
                       subtitle: Text(_dash(data[2]['monasteryName'])),
                     ),
                     ListTile(
+                      dense: true,
+                      leading: Icon(
+                        Icons.location_on_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       title: const Text('လိပ်စာ'),
                       subtitle: Text(_dash(data[2]['monasteryAddress'])),
                     ),
@@ -141,15 +183,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
               child: Column(
                 children: [
                   ListTile(
-                    title: const Text('ပို့ဆောင်ချိန်နှင့် အသိပေးချိန်'),
+                    title: Text(
+                      'ပို့ဆောင်ချိန်နှင့် အသိပေးချိန်',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                     trailing: IconButton(
                       tooltip: 'အချိန်ပြင်ရန်',
                       onPressed: busy ? null : () => _editSettings(data[1]),
                       icon: const Icon(Icons.edit_outlined),
                     ),
                   ),
+                  const Divider(height: 1),
                   for (final entry in settingLabels.entries)
                     ListTile(
+                      dense: true,
+                      leading: Icon(
+                        Icons.access_time_outlined,
+                        size: 20,
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                       title: Text(entry.value),
                       subtitle: Text(
                         dateLabel(DateTime.tryParse(data[1][entry.key] ?? '')),
@@ -164,7 +218,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 leading: const Icon(Icons.lock_outline),
                 title: const Text('စကားဝှက် ပြောင်းရန်'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: busy ? null : () => context.push(AppRoutes.changePasswordPath),
+                onTap: busy
+                    ? null
+                    : () => context.push(AppRoutes.changePasswordPath),
               ),
             ),
             const SizedBox(height: 24),
@@ -234,9 +290,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _editSettings(Json initial) async {
-    final body = await showDialog<Json>(
+    final body = await showAppBottomSheet<Json>(
       context: context,
-      builder: (_) => _SettingsDialog(initial: initial),
+      title: 'ပို့ဆောင်ချိန်နှင့် အသိပေးချိန်',
+      builder: (_) => _SettingsSheet(initial: initial),
     );
     if (body == null || !mounted) return;
     await _save(() async {
@@ -256,71 +313,77 @@ const settingLabels = {
   'dropoffNotificationTime': 'ပြန်ပို့ရန် အသိပေးချိန်',
 };
 
-class _SettingsDialog extends StatefulWidget {
+class _SettingsSheet extends StatefulWidget {
   final Json initial;
-  const _SettingsDialog({required this.initial});
+  const _SettingsSheet({required this.initial});
   @override
-  State<_SettingsDialog> createState() => _SettingsDialogState();
+  State<_SettingsSheet> createState() => _SettingsSheetState();
 }
 
-class _SettingsDialogState extends State<_SettingsDialog> {
+class _SettingsSheetState extends State<_SettingsSheet> {
   late final values = {
     for (final key in settingLabels.keys)
       key: DateTime.tryParse(widget.initial[key] ?? ''),
   };
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('ပို့ဆောင်ချိန်နှင့် အသိပေးချိန်'),
-    content: SizedBox(
-      width: 420,
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final entry in settingLabels.entries)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(entry.value),
-                subtitle: Text(dateLabel(values[entry.key])),
-                trailing: IconButton(
-                  tooltip: 'ရှင်းရန်',
-                  icon: const Icon(Icons.clear),
-                  onPressed: () => setState(() => values[entry.key] = null),
-                ),
-                onTap: () async {
-                  final date = await pickDateTime(
-                    context,
-                    initial: values[entry.key],
-                  );
-                  if (date != null && mounted) {
-                    setState(() => values[entry.key] = date);
-                  }
-                },
-              ),
-          ],
-        ),
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('မလုပ်တော့ပါ'),
-      ),
-      FilledButton(
-        onPressed: () {
-          final pickup = values['pickupTime'], dropoff = values['dropoffTime'];
-          if (pickup != null && dropoff != null && dropoff.isBefore(pickup)) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('ပြန်ပို့ချိန်ကို ပြန်စစ်ပါ။')),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final entry in settingLabels.entries)
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(entry.value),
+          subtitle: Text(dateLabel(values[entry.key])),
+          trailing: IconButton(
+            tooltip: 'ရှင်းရန်',
+            icon: const Icon(Icons.clear),
+            onPressed: () => setState(() => values[entry.key] = null),
+          ),
+          onTap: () async {
+            final date = await pickDateTime(
+              context,
+              initial: values[entry.key],
             );
-            return;
-          }
-          Navigator.pop(context, {
-            for (final entry in values.entries)
-              entry.key: entry.value?.toUtc().toIso8601String(),
-          });
-        },
-        child: const Text('သိမ်းရန်'),
+            if (date != null && mounted) {
+              setState(() => values[entry.key] = date);
+            }
+          },
+        ),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('မလုပ်တော့ပါ'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton(
+              onPressed: () {
+                final pickup = values['pickupTime'],
+                    dropoff = values['dropoffTime'];
+                if (pickup != null &&
+                    dropoff != null &&
+                    dropoff.isBefore(pickup)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('ပြန်ပို့ချိန်ကို ပြန်စစ်ပါ။'),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(context, {
+                  for (final entry in values.entries)
+                    entry.key: entry.value?.toUtc().toIso8601String(),
+                });
+              },
+              child: const Text('သိမ်းရန်'),
+            ),
+          ),
+        ],
       ),
     ],
   );
@@ -328,6 +391,28 @@ class _SettingsDialogState extends State<_SettingsDialog> {
 
 class ThemeModeCard extends StatelessWidget {
   const ThemeModeCard({super.key});
+  static const _options = [
+    (ThemeMode.system, 'စနစ်အတိုင်း', Icons.settings_brightness_outlined),
+    (ThemeMode.light, 'နေ့အလင်း', Icons.light_mode_outlined),
+    (ThemeMode.dark, 'ညမှောင်', Icons.dark_mode_outlined),
+  ];
+
+  Future<void> _select(
+    BuildContext context,
+    ThemeController controller,
+    ThemeMode mode,
+  ) async {
+    try {
+      await controller.setThemeMode(mode);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('အသွင်အပြင် သိမ်း၍ မရသေးပါ။')),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = Get.isRegistered<ThemeController>()
@@ -337,7 +422,7 @@ class ThemeModeCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
               'အသွင်အပြင်',
@@ -346,41 +431,49 @@ class ThemeModeCard extends StatelessWidget {
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            Obx(
-              () => Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final (mode, label, icon) in [
-                    (
-                      ThemeMode.system,
-                      'စနစ်အတိုင်း',
-                      Icons.settings_brightness_outlined,
-                    ),
-                    (ThemeMode.light, 'နေ့အလင်း', Icons.light_mode_outlined),
-                    (ThemeMode.dark, 'ညမှောင်', Icons.dark_mode_outlined),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      avatar: Icon(icon, size: 18),
-                      selected: controller.themeMode == mode,
-                      showCheckmark: false,
-                      onSelected: (_) async {
-                        try {
-                          await controller.setThemeMode(mode);
-                        } catch (_) {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('အသွင်အပြင် သိမ်း၍ မရသေးပါ။'),
-                              ),
-                            );
-                          }
-                        }
-                      },
-                    ),
-                ],
-              ),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final compact =
+                    constraints.maxWidth < 280 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 20;
+                return Obx(() {
+                  if (compact) {
+                    return Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        for (final (mode, label, icon) in _options)
+                          ChoiceChip(
+                            label: Text(label),
+                            avatar: Icon(icon, size: 18),
+                            selected: controller.themeMode == mode,
+                            showCheckmark: false,
+                            onSelected: (_) =>
+                                _select(context, controller, mode),
+                          ),
+                      ],
+                    );
+                  }
+                  return SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
+                    segments: [
+                      for (final (mode, label, icon) in _options)
+                        ButtonSegment<ThemeMode>(
+                          value: mode,
+                          icon: Icon(icon, size: 18),
+                          label: Text(
+                            label,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                    ],
+                    selected: {controller.themeMode},
+                    onSelectionChanged: (selected) =>
+                        _select(context, controller, selected.first),
+                  );
+                });
+              },
             ),
           ],
         ),

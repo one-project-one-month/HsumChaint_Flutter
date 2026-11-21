@@ -1,3 +1,4 @@
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/intl.dart';
@@ -10,9 +11,12 @@ import 'package:hsum_chaint/core/theme/app_theme.dart';
 import 'package:hsum_chaint/data/models/user_model.dart';
 import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
+import 'package:hsum_chaint/features/mobile/common.dart';
+import 'package:hsum_chaint/features/mobile/donations_screen.dart';
 import 'widget_test.dart' as fixtures;
 
 void main() {
+  setUpAll(() => initializeDateFormatting('my'));
   testWidgets('calendar day selection and today do not refetch the month', (
     tester,
   ) async {
@@ -36,7 +40,7 @@ void main() {
     await tester.pumpAndSettle();
     final month = DateTime.now();
     final label =
-        '${DateFormat.yMMMd().format(DateTime(month.year, month.month, 15))} · 0 လှူဒါန်းမှု';
+        '${DateFormat.yMMMd('my').format(DateTime(month.year, month.month, 15))} · 0 လှူဒါန်းမှု';
     await tester.ensureVisible(find.bySemanticsLabel(label));
     await tester.tap(find.bySemanticsLabel(label));
     await tester.pumpAndSettle();
@@ -52,6 +56,48 @@ void main() {
     expect(adapter.requests, hasLength(1));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets(
+    'donations header block spans the full width so it starts at the 20px gutter',
+    (tester) async {
+      // Arrange
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final adapter = fixtures.FakeAdapter(
+        (_) => fixtures.ok({
+          'items': [],
+          'nextCursor': null,
+          'hasNextPage': false,
+        }),
+      );
+
+      // Act
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              repo: MobileRepository(fixtures.service(adapter)),
+              user: UserModel.fromJson(fixtures.session),
+              mine: const [],
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      final header = find.ancestor(
+        of: find.byType(PageHeading),
+        matching: find.byType(Padding),
+      );
+      expect(tester.getSize(header.first).width, 360);
+      expect(tester.getTopLeft(find.byType(PageHeading)).dx, 20);
+    },
+  );
 
   testWidgets(
     'calendar filters apply once and cancelling leaves results unchanged',

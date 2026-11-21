@@ -54,7 +54,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _error = null;
     });
     try {
-      final result = await widget.repo.notificationsFeed(widget.userId, pageSize: 15);
+      final result = await widget.repo.notificationsFeed(
+        widget.userId,
+        pageSize: 15,
+      );
       if (!mounted) return;
       setState(() {
         _items.clear();
@@ -123,9 +126,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ),
       if (busy) const LinearProgressIndicator(),
-      Expanded(
-        child: _buildBody(context),
-      ),
+      Expanded(child: _buildBody(context)),
     ],
   );
 
@@ -146,9 +147,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               const SizedBox(height: 16),
               Text(
                 'အချက်အလက် ရယူ၍ မရသေးပါ',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(

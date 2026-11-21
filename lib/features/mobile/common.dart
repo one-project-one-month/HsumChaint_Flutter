@@ -335,6 +335,30 @@ Future<DateTime?> pickDateTime(
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
+/// Dark-mode (background, foreground, border) tuples for [StatusBadge].
+const statusDarkGreen = (
+  Color(0xFF0F2E24),
+  Color(0xFF6EE7B7),
+  Color(0xFF14513D),
+);
+
+/// Dark amber status colors.
+const statusDarkAmber = (
+  Color(0xFF3B2A0A),
+  Color(0xFFFCD34D),
+  Color(0xFF5C430F),
+);
+
+/// Dark blue status colors.
+const statusDarkBlue = (
+  Color(0xFF172554),
+  Color(0xFF93C5FD),
+  Color(0xFF1E3A8A),
+);
+
+/// Dark red status colors.
+const statusDarkRed = (Color(0xFF3B1212), Color(0xFFFCA5A5), Color(0xFF5C1D1D));
+
 /// Uses the backend donation status values.
 class StatusBadge extends StatelessWidget {
   final int status;
@@ -342,33 +366,46 @@ class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.status, required this.label});
   @override
   Widget build(BuildContext context) {
-    final (background, foreground, border) = switch (status) {
-      0 => (
-        const Color(0xFFFEF3C7),
-        const Color(0xFF92400E),
-        const Color(0xFFFDE68A),
-      ),
-      1 => (
-        const Color(0xFFECFDF5),
-        const Color(0xFF065F46),
-        const Color(0xFFA7F3D0),
-      ),
-      2 || 3 => (
-        const Color(0xFFEFF6FF),
-        const Color(0xFF1E40AF),
-        const Color(0xFFBFDBFE),
-      ),
-      4 || 5 => (
-        const Color(0xFFFEE2E2),
-        const Color(0xFF991B1B),
-        const Color(0xFFFECACA),
-      ),
-      _ => (
-        Theme.of(context).colorScheme.primaryContainer,
-        Theme.of(context).colorScheme.onPrimaryContainer,
-        Theme.of(context).colorScheme.outlineVariant,
-      ),
-    };
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (background, foreground, border) = dark
+        ? switch (status) {
+            0 => statusDarkAmber,
+            1 => statusDarkGreen,
+            2 || 3 => statusDarkBlue,
+            4 || 5 => statusDarkRed,
+            _ => (
+              Theme.of(context).colorScheme.primaryContainer,
+              Theme.of(context).colorScheme.onPrimaryContainer,
+              Theme.of(context).colorScheme.outlineVariant,
+            ),
+          }
+        : switch (status) {
+            0 => (
+              const Color(0xFFFEF3C7),
+              const Color(0xFF92400E),
+              const Color(0xFFFDE68A),
+            ),
+            1 => (
+              const Color(0xFFECFDF5),
+              const Color(0xFF065F46),
+              const Color(0xFFA7F3D0),
+            ),
+            2 || 3 => (
+              const Color(0xFFEFF6FF),
+              const Color(0xFF1E40AF),
+              const Color(0xFFBFDBFE),
+            ),
+            4 || 5 => (
+              const Color(0xFFFEE2E2),
+              const Color(0xFF991B1B),
+              const Color(0xFFFECACA),
+            ),
+            _ => (
+              Theme.of(context).colorScheme.primaryContainer,
+              Theme.of(context).colorScheme.onPrimaryContainer,
+              Theme.of(context).colorScheme.outlineVariant,
+            ),
+          };
     return Semantics(
       label: label,
       excludeSemantics: true,
@@ -476,6 +513,49 @@ class PageHeading extends StatelessWidget {
     },
   );
 }
+
+Future<T?> showAppBottomSheet<T>({
+  required BuildContext context,
+  required String title,
+  required Widget Function(BuildContext sheetContext) builder,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (sheetContext) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      24,
+      0,
+      24,
+      24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(
+                  sheetContext,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            IconButton(
+              tooltip: 'ပိတ်ရန်',
+              onPressed: () => Navigator.pop(sheetContext),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        builder(sheetContext),
+      ],
+    ),
+  ),
+);
 
 Future<(int?, int?)?> showDonationFilters(
   BuildContext context, {

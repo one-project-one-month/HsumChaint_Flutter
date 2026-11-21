@@ -147,6 +147,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
 
   @override
   Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Padding(
         padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
@@ -207,9 +208,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
           ],
         ),
       ),
-      Expanded(
-        child: _buildBody(context),
-      ),
+      Expanded(child: _buildBody(context)),
     ],
   );
 
@@ -230,9 +229,9 @@ class _DonationsScreenState extends State<DonationsScreen> {
               const SizedBox(height: 16),
               Text(
                 'အချက်အလက် ရယူ၍ မရသေးပါ',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
@@ -320,7 +319,10 @@ class _DonationCardState extends State<DonationCard> {
     final operate = monastery?.canOperate == true;
     final actions = <String, String>{
       'detail': 'အသေးစိတ်',
-      if (operate && (widget.user.can('Donation.Review') || widget.user.can('Donation.Schedule')) && d.status != 3)
+      if (operate &&
+          (widget.user.can('Donation.Review') ||
+              widget.user.can('Donation.Schedule')) &&
+          d.status != 3)
         'status': 'အခြေအနေ ပြောင်းရန်',
       if (operate && widget.user.can('Donation.Review') && d.isActive)
         'review': 'လက်ခံ / ငြင်းပယ်',
@@ -372,13 +374,21 @@ class _DonationCardState extends State<DonationCard> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        d.type == 5 && d.customType.isNotEmpty
-                            ? d.customType
-                            : d.typeLabel,
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            d.type == 5 && d.customType.isNotEmpty
+                                ? d.customType
+                                : d.typeLabel,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          StatusBadge(status: d.status, label: statusLabel),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Text('အလှူမှတ်တမ်း #${d.id}', style: muted),
@@ -483,18 +493,28 @@ class _DonationCardState extends State<DonationCard> {
             if (d.quantity != null)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'အရေအတွက်: ${NumberFormat.decimalPattern().format(d.quantity)}',
-                  style: muted,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.inventory_2_outlined,
+                      size: 17,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'အရေအတွက်: ${NumberFormat.decimalPattern().format(d.quantity)}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 14),
             Divider(height: 1, color: scheme.outlineVariant),
-            const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: StatusBadge(status: d.status, label: statusLabel),
-            ),
             const SizedBox(height: 12),
             if (d.pickup == null && d.dropoff == null)
               _scheduleLine(Icons.schedule_outlined, 'အချိန် မသတ်မှတ်ရသေးပါ')
@@ -508,7 +528,7 @@ class _DonationCardState extends State<DonationCard> {
             ],
             if (d.note.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.only(top: 10),
                 child: Text(
                   d.note,
                   maxLines: 2,
@@ -592,15 +612,17 @@ class _DonationCardState extends State<DonationCard> {
       return;
     }
     if (action == 'status') {
-      body = await showDialog<Json>(
+      body = await showAppBottomSheet<Json>(
         context: context,
-        builder: (_) => _UpdateStatusDialog(currentStatus: d.status),
+        title: 'အလှူမှတ်တမ်း အခြေအနေ ပြောင်းရန်',
+        builder: (_) => _UpdateStatusSheet(currentStatus: d.status),
       );
       if (body == null || !mounted) return;
     } else if (action == 'review') {
-      body = await showDialog<Json>(
+      body = await showAppBottomSheet<Json>(
         context: context,
-        builder: (_) => const _ReviewDialog(),
+        title: 'အလှူမှတ်တမ်း စစ်ဆေးရန်',
+        builder: (_) => const _ReviewSheet(),
       );
       if (body == null || !mounted) return;
     } else if (action == 'schedule') {
@@ -644,13 +666,13 @@ class _DonationCardState extends State<DonationCard> {
   }
 }
 
-class _ReviewDialog extends StatefulWidget {
-  const _ReviewDialog();
+class _ReviewSheet extends StatefulWidget {
+  const _ReviewSheet();
   @override
-  State<_ReviewDialog> createState() => _ReviewDialogState();
+  State<_ReviewSheet> createState() => _ReviewSheetState();
 }
 
-class _ReviewDialogState extends State<_ReviewDialog> {
+class _ReviewSheetState extends State<_ReviewSheet> {
   final note = TextEditingController();
   @override
   void dispose() {
@@ -659,41 +681,51 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('အလှူမှတ်တမ်း စစ်ဆေးရန်'),
-    content: TextField(
-      controller: note,
-      maxLines: 3,
-      decoration: const InputDecoration(labelText: 'ဆုတောင်းမေတ္တာ / မှတ်ချက်'),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('မလုပ်တော့ပါ'),
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      TextField(
+        controller: note,
+        maxLines: 3,
+        decoration: const InputDecoration(labelText: 'ဆုတောင်းမေတ္တာ / မှတ်ချက်'),
       ),
-      TextButton(
-        onPressed: () =>
-            Navigator.pop(context, {'status': 4, 'note': note.text.trim()}),
-        child: const Text('ငြင်းပယ်ရန်'),
-      ),
-      FilledButton(
-        onPressed: () =>
-            Navigator.pop(context, {'status': 1, 'note': note.text.trim()}),
-        child: const Text('လက်ခံရန်'),
+      const SizedBox(height: 20),
+      Row(
+        children: [
+          Expanded(
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              onPressed: () =>
+                  Navigator.pop(context, {'status': 4, 'note': note.text.trim()}),
+              child: const Text('ငြင်းပယ်ရန်'),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton(
+              onPressed: () =>
+                  Navigator.pop(context, {'status': 1, 'note': note.text.trim()}),
+              child: const Text('လက်ခံရန်'),
+            ),
+          ),
+        ],
       ),
     ],
   );
 }
 
-class _UpdateStatusDialog extends StatefulWidget {
+class _UpdateStatusSheet extends StatefulWidget {
   final int currentStatus;
-  const _UpdateStatusDialog({required this.currentStatus});
+  const _UpdateStatusSheet({required this.currentStatus});
 
   @override
-  State<_UpdateStatusDialog> createState() => _UpdateStatusDialogState();
+  State<_UpdateStatusSheet> createState() => _UpdateStatusSheetState();
 }
 
-class _UpdateStatusDialogState extends State<_UpdateStatusDialog> {
+class _UpdateStatusSheetState extends State<_UpdateStatusSheet> {
   late int selectedStatus;
   final note = TextEditingController();
 
@@ -710,47 +742,54 @@ class _UpdateStatusDialogState extends State<_UpdateStatusDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('အလှူမှတ်တမ်း အခြေအနေ ပြောင်းရန်'),
-    content: SingleChildScrollView(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      DropdownButtonFormField<int>(
+        isExpanded: true,
+        decoration: const InputDecoration(labelText: 'အခြေအနေ အသစ်'),
+        initialValue: selectedStatus,
+        items: [
+          for (var i = 0; i < donationStatuses.length; i++)
+            DropdownMenuItem(
+              value: i,
+              child: Text(
+                donationStatuses[i],
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+        ],
+        onChanged: (val) {
+          if (val != null) setState(() => selectedStatus = val);
+        },
+      ),
+      const SizedBox(height: 16),
+      TextField(
+        controller: note,
+        maxLines: 3,
+        decoration: const InputDecoration(labelText: 'မှတ်ချက် (စိတ်ကြိုက်)'),
+      ),
+      const SizedBox(height: 20),
+      Row(
         children: [
-          DropdownButtonFormField<int>(
-            isExpanded: true,
-            decoration: const InputDecoration(labelText: 'အခြေအနေ အသစ်'),
-            value: selectedStatus,
-            items: [
-              for (var i = 0; i < donationStatuses.length; i++)
-                DropdownMenuItem(
-                  value: i,
-                  child: Text(donationStatuses[i], overflow: TextOverflow.ellipsis),
-                ),
-            ],
-            onChanged: (val) {
-              if (val != null) setState(() => selectedStatus = val);
-            },
+          Expanded(
+            child: OutlinedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('မလုပ်တော့ပါ'),
+            ),
           ),
-          const SizedBox(height: 16),
-          TextField(
-            controller: note,
-            maxLines: 3,
-            decoration: const InputDecoration(labelText: 'မှတ်ချက် (စိတ်ကြိုက်)'),
+          const SizedBox(width: 12),
+          Expanded(
+            child: FilledButton(
+              onPressed: () => Navigator.pop(context, {
+                'status': selectedStatus,
+                'note': note.text.trim(),
+              }),
+              child: const Text('ပြောင်းလဲမည်'),
+            ),
           ),
         ],
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('မလုပ်တော့ပါ'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(context, {
-          'status': selectedStatus,
-          'note': note.text.trim(),
-        }),
-        child: const Text('ပြောင်းလဲမည်'),
       ),
     ],
   );

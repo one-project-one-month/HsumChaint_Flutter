@@ -129,7 +129,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   child: Text(
                     selectedDay == null
                         ? 'လှူဒါန်းမှုစာရင်း'
-                        : DateFormat('d MMMM').format(
+                        : DateFormat('d MMMM', 'my').format(
                             DateTime(month.year, month.month, selectedDay!),
                           ),
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -362,7 +362,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     foregroundColor: scheme.onSurface,
                   ),
                   child: Text(
-                    DateFormat('MMMM yyyy').format(month),
+                    DateFormat('MMMM yyyy', 'my').format(month),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -397,13 +397,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Row(
                     children: [
                       for (final label in [
-                        'Sun',
-                        'Mon',
-                        'Tue',
-                        'Wed',
-                        'Thu',
-                        'Fri',
-                        'Sat',
+                        'နွေ',
+                        'လာ',
+                        'ဂါ',
+                        'ဟူး',
+                        'တေး',
+                        'ကြာ',
+                        'နေ',
                       ])
                         Expanded(
                           child: Padding(
@@ -477,7 +477,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       button: true,
       selected: selected,
       label:
-          '${DateFormat.yMMMd().format(DateTime(month.year, month.month, day))} · $count လှူဒါန်းမှု',
+          '${DateFormat.yMMMd('my').format(DateTime(month.year, month.month, day))} · $count လှူဒါန်းမှု',
       excludeSemantics: true,
       onTap: () => setState(() => selectedDay = selected ? null : day),
       child: Padding(

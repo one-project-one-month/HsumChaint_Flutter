@@ -50,14 +50,17 @@ class _HomeScreenState extends State<HomeScreen> {
     if (user == null) return;
     try {
       var count = 0;
-      var page = 1;
+      int? cursor;
+      final userId = int.parse(user.id);
       while (true) {
-        final result = await repo.list(
-          '/api/v1/user/${user.id}/notification',
-          page: page++,
+        final result = await repo.notificationsFeed(
+          userId,
+          lastId: cursor,
+          pageSize: 50,
         );
         count += result.items.where((n) => n['isRead'] != true).length;
-        if (!result.hasNext) break;
+        if (!result.hasNextPage || result.nextCursor == null) break;
+        cursor = result.nextCursor;
       }
       if (mounted) setState(() => _unread = count);
     } catch (_) {
@@ -136,16 +139,6 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: const EdgeInsets.only(right: 12),
               child: Text(user.name, style: theme.textTheme.bodyMedium),
             ),
-          if (widget.tab == 'calendar')
-            IconButton(
-              tooltip: 'အသိပေးချက်',
-              onPressed: () => context.go('/notifications'),
-              icon: Badge(
-                isLabelVisible: _unread > 0,
-                label: Text('$_unread'),
-                child: const Icon(Icons.notifications_outlined),
-              ),
-            ),
           const SizedBox(width: 12),
         ],
       ),
@@ -178,7 +171,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          leading: Icon(icons[i], size: 22),
+                          leading: i == 3
+                              ? Badge(
+                                  isLabelVisible: _unread > 0,
+                                  label: Text('$_unread'),
+                                  child: Icon(icons[i], size: 22),
+                                )
+                              : Icon(icons[i], size: 22),
                           title: Text(labels[i]),
                           onTap: () => context.go('/${tabs[i]}'),
                         ),
@@ -250,7 +249,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 destinations: [
                   for (var i = 0; i < tabs.length; i++)
                     NavigationDestination(
-                      icon: Icon(icons[i]),
+                      icon: i == 3
+                          ? Badge(
+                              isLabelVisible: _unread > 0,
+                              label: Text('$_unread'),
+                              child: Icon(icons[i]),
+                            )
+                          : Icon(icons[i]),
                       label: labels[i],
                     ),
                 ],

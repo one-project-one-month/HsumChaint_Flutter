@@ -163,14 +163,11 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
                   FilledButton.icon(
                     onPressed: busy ? null : _create,
                     icon: const Icon(Icons.add, size: 18),
-                    label: const Text('ကျောင်းတိုက်အသစ်ဖန်တီးရန်'),
+                    label: const Text('အသစ်ဖန်တီးရန်'),
                     style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(10),
-                      ),
                       padding: const EdgeInsets.symmetric(
                         horizontal: 14,
-                        vertical: 8,
+                        vertical: 10,
                       ),
                     ),
                   ),
@@ -180,8 +177,8 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
             SegmentedButton<int>(
               showSelectedIcon: false,
               segments: const [
-                ButtonSegment(value: 0, label: Text('ကျောင်းတိုက်အားလုံး')),
-                ButtonSegment(value: 1, label: Text('မိမိကျောင်းတိုက်')),
+                ButtonSegment(value: 0, label: Text('အားလုံး')),
+                ButtonSegment(value: 1, label: Text('မိမိ')),
                 ButtonSegment(value: 2, label: Text('ဖိတ်ကြားချက်')),
               ],
               selected: {section},
@@ -246,9 +243,7 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
           ],
         ),
       ),
-      Expanded(
-        child: _buildBody(context),
-      ),
+      Expanded(child: _buildBody(context)),
     ],
   );
 
@@ -257,7 +252,9 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
       return const ShimmerSkeletonList();
     }
 
-    final hasData = section == 2 ? _invitations.isNotEmpty : _monasteries.isNotEmpty;
+    final hasData = section == 2
+        ? _invitations.isNotEmpty
+        : _monasteries.isNotEmpty;
     if (_error != null && !hasData) {
       final scheme = Theme.of(context).colorScheme;
       return Center(
@@ -270,9 +267,9 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
               const SizedBox(height: 16),
               Text(
                 'အချက်အလက် ရယူ၍ မရသေးပါ',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
@@ -383,12 +380,14 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
                   description: section == 1
                       ? 'သံဃာတော်များ သို့မဟုတ် ကျောင်းစီမံခန့်ခွဲသူများထံမှ ဖိတ်ခေါ်ချက်ကို စောင့်ဆိုင်းပါ သို့မဟုတ် ကျောင်းတိုက်အသစ် ထည့်သွင်းပါ။'
                       : 'ကျောင်းတိုက်အမည် သို့မဟုတ် မြို့နယ်ဖြင့် အသစ်ရှာဖွေကြည့်ပါ။',
-                  actionLabel: (section == 1 &&
+                  actionLabel:
+                      (section == 1 &&
                           widget.user.isMonk &&
                           widget.user.can('Monastery.Create'))
                       ? 'ကျောင်းတိုက်အသစ်'
                       : null,
-                  onAction: (section == 1 &&
+                  onAction:
+                      (section == 1 &&
                           widget.user.isMonk &&
                           widget.user.can('Monastery.Create'))
                       ? _create
@@ -415,6 +414,7 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
     keyword = search.text.trim();
     _loadInitial();
   }
+
   Widget _card(Monastery m) {
     final joined = widget.mine.where((e) => e.id == m.id);
     final current = joined.isEmpty ? m : joined.first;
@@ -562,157 +562,398 @@ class MonasteryDetails extends StatefulWidget {
 
 class _MonasteryDetailsState extends State<MonasteryDetails> {
   late Monastery monastery = widget.monastery;
-  late Future<PageData<Json>> members;
-  int page = 1;
+  final _scrollController = ScrollController();
+  final List<Json> _members = [];
+  int? _nextCursor;
+  bool _hasNextPage = true;
+  bool _isLoadingInitial = true;
+  bool _isLoadingMore = false;
+  String? _error;
   bool busy = false, changed = false;
+
   @override
   void initState() {
     super.initState();
-    _fetch();
+    _scrollController.addListener(_onScroll);
+    _loadInitial();
   }
 
-  void _fetch() {
-    members = monastery.canManage
-        ? widget.repo.list(
-            '/api/v1/monasteries/${monastery.id}/members',
-            page: page,
-          )
-        : Future.value(const PageData<Json>([], 1, 0, 0));
-  }
-
-  void _reload() => setState(_fetch);
   @override
-  Widget build(BuildContext context) => PopScope<bool>(
-    canPop: !busy,
-    child: Scaffold(
-      appBar: AppBar(
-        title: AppHeaderTitle(title: monastery.name),
-        leading: IconButton(
-          tooltip: 'နောက်သို့',
-          onPressed: busy ? null : () => Navigator.pop(context, changed),
-          icon: const Icon(Icons.arrow_back),
-        ),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(monastery.address),
-                if (monastery.description.isNotEmpty)
-                  Text(monastery.description),
-                if (monastery.canManage)
-                  Wrap(
-                    spacing: 8,
-                    children: [
-                      OutlinedButton(
-                        onPressed: busy ? null : _edit,
-                        child: const Text('ပြင်ဆင်ရန်'),
-                      ),
-                      FilledButton(
-                        onPressed: busy ? null : _invite,
-                        child: const Text('အဖွဲ့ဝင်ဖိတ်ရန်'),
-                      ),
-                      if (monastery.isOwner)
-                        TextButton(
-                          onPressed: busy ? null : _delete,
-                          child: const Text('ကျောင်းတိုက်ဖျက်ရန်'),
-                        ),
-                    ],
-                  ),
-              ],
-            ),
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (_scrollController.hasClients &&
+        _scrollController.position.pixels >=
+            _scrollController.position.maxScrollExtent - 200) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadInitial() async {
+    if (!monastery.canManage) {
+      setState(() {
+        _members.clear();
+        _hasNextPage = false;
+        _nextCursor = null;
+        _isLoadingInitial = false;
+        _error = null;
+      });
+      return;
+    }
+    setState(() {
+      _isLoadingInitial = true;
+      _error = null;
+    });
+    try {
+      final result = await widget.repo.membersFeed(monastery.id, pageSize: 15);
+      if (!mounted) return;
+      setState(() {
+        _members
+          ..clear()
+          ..addAll(result.items);
+        _nextCursor = result.nextCursor;
+        _hasNextPage = result.hasNextPage;
+        _isLoadingInitial = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString();
+        _isLoadingInitial = false;
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (!monastery.canManage ||
+        _isLoadingMore ||
+        !_hasNextPage ||
+        _nextCursor == null) {
+      return;
+    }
+    setState(() => _isLoadingMore = true);
+    try {
+      final result = await widget.repo.membersFeed(
+        monastery.id,
+        lastId: _nextCursor,
+        pageSize: 15,
+      );
+      if (!mounted) return;
+      setState(() {
+        _members.addAll(result.items);
+        _nextCursor = result.nextCursor;
+        _hasNextPage = result.hasNextPage;
+        _isLoadingMore = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingMore = false);
+    }
+  }
+
+  void _reload() => _loadInitial();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return PopScope<bool>(
+      canPop: !busy,
+      child: Scaffold(
+        appBar: AppBar(
+          title: AppHeaderTitle(title: monastery.name),
+          leading: IconButton(
+            tooltip: 'နောက်သို့',
+            onPressed: busy ? null : () => Navigator.pop(context, changed),
+            icon: const Icon(Icons.arrow_back),
           ),
-          if (busy) const LinearProgressIndicator(),
-          Expanded(
-            child: LoadView(
-              future: members,
-              retry: _reload,
-              builder: (result) => ListView(
-                padding: const EdgeInsets.all(16),
+        ),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'အဖွဲ့ဝင်များ (${result.totalCount})',
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  if (result.items.isEmpty)
-                    EmptyStateView(
-                      icon: Icons.group_outlined,
-                      title: monastery.canManage
-                          ? 'အဖွဲ့ဝင် မရှိသေးပါ'
-                          : 'အဖွဲ့ဝင်စာရင်း ကြည့်ရှုခွင့် မရှိပါ',
-                      description: monastery.canManage
-                          ? 'ကျောင်းတိုက်အတွက် အဖွဲ့ဝင်သစ်များ ဖိတ်ခေါ်နိုင်ပါသည်။'
-                          : 'ကျောင်းတိုက်စီမံခန့်ခွဲခွင့်ရှိမှသာ အဖွဲ့ဝင်စာရင်းကို ကြည့်ရှုနိုင်ပါသည်။',
-                    ),
-                  for (final member in result.items)
-                    Card(
-                      child: ListTile(
-                        title: Text(member['userName'] ?? ''),
-                        subtitle: Text(
-                          '${member['phoneNumber'] ?? ''}\n${member['spaceRoleName'] ?? ''}',
+                  if (monastery.address.isNotEmpty)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            Icons.location_on_outlined,
+                            size: 18,
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
-                        isThreeLine: true,
-                        trailing:
-                            monastery.canManage &&
-                                member['isOwner'] != true &&
-                                member['spaceRoleId'] != 1
-                            ? PopupMenuButton<String>(
-                                enabled: !busy,
-                                onSelected: (action) =>
-                                    _memberAction(member, action),
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: 'role',
-                                    child: Text('တာဝန်အဆင့် ပြောင်းလဲရန်'),
-                                  ),
-                                  PopupMenuItem(
-                                    value: 'remove',
-                                    child: Text('အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်'),
-                                  ),
-                                ],
-                              )
-                            : null,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            monastery.address,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                        ),
+                      ],
+                    ),
+                  if (monastery.description.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Text(
+                        monastery.description,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        tooltip: 'ယခင်စာမျက်နှာ',
-                        onPressed: page > 1
-                            ? () => setState(() {
-                                page--;
-                                _fetch();
-                              })
-                            : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      Text(
-                        '$page / ${result.totalPages == 0 ? 1 : result.totalPages}',
-                      ),
-                      IconButton(
-                        tooltip: 'နောက်စာမျက်နှာ',
-                        onPressed: result.hasNext
-                            ? () => setState(() {
-                                page++;
-                                _fetch();
-                              })
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
+                  if (monastery.canManage) ...[
+                    const SizedBox(height: 16),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: busy ? null : _edit,
+                          icon: const Icon(Icons.edit_outlined, size: 18),
+                          label: const Text('ပြင်ဆင်ရန်'),
+                        ),
+                        FilledButton.icon(
+                          onPressed: busy ? null : _invite,
+                          icon: const Icon(Icons.person_add_outlined, size: 18),
+                          label: const Text('အဖွဲ့ဝင်ဖိတ်ရန်'),
+                        ),
+                        if (monastery.isOwner)
+                          TextButton.icon(
+                            onPressed: busy ? null : _delete,
+                            style: TextButton.styleFrom(
+                              foregroundColor: scheme.error,
+                            ),
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            label: const Text('ကျောင်းတိုက်ဖျက်ရန်'),
+                          ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
-          ),
-        ],
+            if (busy) const LinearProgressIndicator(),
+            Expanded(child: _buildMembersBody(context)),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
+
+  Widget _buildMembersBody(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    if (_isLoadingInitial) {
+      return const ShimmerSkeletonList();
+    }
+
+    if (_error != null && _members.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.cloud_off_outlined, size: 48, color: scheme.error),
+              const SizedBox(height: 16),
+              Text(
+                'အချက်အလက် ရယူ၍ မရသေးပါ',
+                style: theme.textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 20),
+              FilledButton.icon(
+                onPressed: _reload,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('ပြန်လည် ကြိုးစားမည်'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadInitial,
+      child: _members.isEmpty
+          ? ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text(
+                  'အဖွဲ့ဝင်များ (0)',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                EmptyStateView(
+                  icon: Icons.group_outlined,
+                  title: monastery.canManage
+                      ? 'အဖွဲ့ဝင် မရှိသေးပါ'
+                      : 'အဖွဲ့ဝင်စာရင်း ကြည့်ရှုခွင့် မရှိပါ',
+                  description: monastery.canManage
+                      ? 'ကျောင်းတိုက်အတွက် အဖွဲ့ဝင်သစ်များ ဖိတ်ခေါ်နိုင်ပါသည်။'
+                      : 'ကျောင်းတိုက်စီမံခန့်ခွဲခွင့်ရှိမှသာ အဖွဲ့ဝင်စာရင်းကို ကြည့်ရှုနိုင်ပါသည်။',
+                ),
+              ],
+            )
+          : ListView.builder(
+              controller: _scrollController,
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              itemCount: _members.length + 2,
+              itemBuilder: (context, index) {
+                if (index == 0) {
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'အဖွဲ့ဝင်များ (${_members.length}${_hasNextPage ? '+' : ''})',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  );
+                }
+                if (index == _members.length + 1) {
+                  return BottomLoadingIndicator(isLoading: _isLoadingMore);
+                }
+                final member = _members[index - 1];
+                final isOwner =
+                    member['isOwner'] == true || member['spaceRoleId'] == 1;
+                final roleLabel =
+                    spaceRoles[member['spaceRoleId']] ??
+                    member['spaceRoleName']?.toString() ??
+                    '';
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    child: Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 20,
+                          backgroundColor: scheme.primaryContainer,
+                          foregroundColor: scheme.onPrimaryContainer,
+                          child: Icon(
+                            isOwner ? Icons.spa_outlined : Icons.person_outline,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    member['userName'] ?? '',
+                                    style: theme.textTheme.titleSmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  if (roleLabel.isNotEmpty)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: isOwner
+                                            ? scheme.primaryContainer
+                                            : scheme.surfaceContainerHighest,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: scheme.outlineVariant,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        roleLabel,
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: isOwner
+                                                  ? scheme.onPrimaryContainer
+                                                  : scheme.onSurfaceVariant,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              if ((member['phoneNumber'] ?? '')
+                                  .toString()
+                                  .isNotEmpty) ...[
+                                const SizedBox(height: 4),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.phone_outlined,
+                                      size: 14,
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      member['phoneNumber'] ?? '',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        if (monastery.canManage && !isOwner)
+                          PopupMenuButton<String>(
+                            enabled: !busy,
+                            tooltip: 'လုပ်ဆောင်ချက်များ',
+                            onSelected: (action) =>
+                                _memberAction(member, action),
+                            itemBuilder: (_) => const [
+                              PopupMenuItem(
+                                value: 'role',
+                                child: Text('တာဝန်အဆင့် ပြောင်းလဲရန်'),
+                              ),
+                              PopupMenuItem(
+                                value: 'remove',
+                                child: Text('အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်'),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
   Future<void> _mutate(Future<void> Function() action) async {
     setState(() => busy = true);
     final ok = await runAction(context, action);
@@ -721,9 +962,11 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
       busy = false;
       if (ok) {
         changed = true;
-        _fetch();
       }
     });
+    if (ok) {
+      await _loadInitial();
+    }
   }
 
   Future<void> _edit() async {
@@ -771,9 +1014,10 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
   }
 
   Future<void> _invite() async {
-    final body = await showDialog<Json>(
+    final body = await showAppBottomSheet<Json>(
       context: context,
-      builder: (_) => const _InviteDialog(),
+      title: 'အဖွဲ့ဝင်ဖိတ်ရန်',
+      builder: (_) => const _InviteSheet(),
     );
     if (body == null || !mounted) return;
     await _mutate(() async {
@@ -798,15 +1042,23 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
         );
       });
     } else {
-      final role = await showDialog<int>(
+      final role = await showAppBottomSheet<int>(
         context: context,
-        builder: (context) => SimpleDialog(
-          title: const Text('တာဝန်အဆင့် ရွေးချယ်ရန်'),
+        title: 'တာဝန်အဆင့် ရွေးချယ်ရန်',
+        builder: (sheetContext) => Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             for (final entry in spaceRoles.entries.where((e) => e.key != 1))
-              SimpleDialogOption(
-                onPressed: () => Navigator.pop(context, entry.key),
-                child: Text(entry.value),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(entry.value),
+                trailing: member['spaceRoleId'] == entry.key
+                    ? Icon(
+                        Icons.check,
+                        color: Theme.of(sheetContext).colorScheme.primary,
+                      )
+                    : null,
+                onTap: () => Navigator.pop(sheetContext, entry.key),
               ),
           ],
         ),
@@ -823,38 +1075,38 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
   }
 }
 
+const _multilineFieldKeys = {'address', 'monasteryAddress', 'description'};
+
 Future<Json?> editFields(
   BuildContext context,
   String title,
   Map<String, String> labels, {
   Json initial = const {},
   Set<String> requiredKeys = const {},
-}) => showDialog<Json>(
+}) => showAppBottomSheet<Json>(
   context: context,
-  builder: (_) => _FieldsDialog(
-    title: title,
+  title: title,
+  builder: (_) => _FieldsSheet(
     labels: labels,
     initial: initial,
     requiredKeys: requiredKeys,
   ),
 );
 
-class _FieldsDialog extends StatefulWidget {
-  final String title;
+class _FieldsSheet extends StatefulWidget {
   final Map<String, String> labels;
   final Json initial;
   final Set<String> requiredKeys;
-  const _FieldsDialog({
-    required this.title,
+  const _FieldsSheet({
     required this.labels,
     required this.initial,
     required this.requiredKeys,
   });
   @override
-  State<_FieldsDialog> createState() => _FieldsDialogState();
+  State<_FieldsSheet> createState() => _FieldsSheetState();
 }
 
-class _FieldsDialogState extends State<_FieldsDialog> {
+class _FieldsSheetState extends State<_FieldsSheet> {
   final form = GlobalKey<FormState>();
   late final controllers = {
     for (final key in widget.labels.keys)
@@ -869,61 +1121,64 @@ class _FieldsDialogState extends State<_FieldsDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: Text(widget.title),
-    content: SizedBox(
-      width: 400,
-      child: Form(
-        key: form,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final key in widget.labels.keys)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
-                  child: TextFormField(
-                    controller: controllers[key],
-                    decoration: InputDecoration(labelText: widget.labels[key]),
-                    validator: (v) =>
-                        widget.requiredKeys.contains(key) &&
-                            v?.trim().isEmpty != false
-                        ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။'
-                        : null,
-                  ),
-                ),
-            ],
+  Widget build(BuildContext context) => Form(
+    key: form,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final key in widget.labels.keys)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: TextFormField(
+              controller: controllers[key],
+              minLines: _multilineFieldKeys.contains(key) ? 2 : 1,
+              maxLines: _multilineFieldKeys.contains(key) ? 3 : 1,
+              decoration: InputDecoration(labelText: widget.labels[key]),
+              validator: (v) =>
+                  widget.requiredKeys.contains(key) &&
+                      v?.trim().isEmpty != false
+                  ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။'
+                  : null,
+            ),
           ),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('မလုပ်တော့ပါ'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                onPressed: () {
+                  if (form.currentState!.validate()) {
+                    Navigator.pop(context, {
+                      for (final entry in controllers.entries)
+                        entry.key: entry.value.text.trim(),
+                    });
+                  }
+                },
+                child: const Text('သိမ်းရန်'),
+              ),
+            ),
+          ],
         ),
-      ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('မလုပ်တော့ပါ'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (form.currentState!.validate()) {
-            Navigator.pop(context, {
-              for (final entry in controllers.entries)
-                entry.key: entry.value.text.trim(),
-            });
-          }
-        },
-        child: const Text('သိမ်းရန်'),
-      ),
-    ],
   );
 }
 
-class _InviteDialog extends StatefulWidget {
-  const _InviteDialog();
+class _InviteSheet extends StatefulWidget {
+  const _InviteSheet();
   @override
-  State<_InviteDialog> createState() => _InviteDialogState();
+  State<_InviteSheet> createState() => _InviteSheetState();
 }
 
-class _InviteDialogState extends State<_InviteDialog> {
+class _InviteSheetState extends State<_InviteSheet> {
   final phone = TextEditingController();
   int role = 4;
   final form = GlobalKey<FormState>();
@@ -934,50 +1189,57 @@ class _InviteDialogState extends State<_InviteDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('အဖွဲ့ဝင်ဖိတ်ရန်'),
-    content: Form(
-      key: form,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextFormField(
-            controller: phone,
-            keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(labelText: 'ဖုန်းနံပါတ်'),
-            validator: (v) => v?.trim().isEmpty != false
-                ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။'
-                : null,
-          ),
-          const SizedBox(height: 16),
-          DropdownButtonFormField<int>(
-            initialValue: role,
-            decoration: const InputDecoration(labelText: 'တာဝန်အဆင့်'),
-            items: [
-              for (final entry in spaceRoles.entries.where((e) => e.key != 1))
-                DropdownMenuItem(value: entry.key, child: Text(entry.value)),
-            ],
-            onChanged: (v) => setState(() => role = v!),
-          ),
-        ],
-      ),
+  Widget build(BuildContext context) => Form(
+    key: form,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextFormField(
+          controller: phone,
+          keyboardType: TextInputType.phone,
+          decoration: const InputDecoration(labelText: 'ဖုန်းနံပါတ်'),
+          validator: (v) => v?.trim().isEmpty != false
+              ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။'
+              : null,
+        ),
+        const SizedBox(height: 16),
+        DropdownButtonFormField<int>(
+          initialValue: role,
+          isExpanded: true,
+          decoration: const InputDecoration(labelText: 'တာဝန်အဆင့်'),
+          items: [
+            for (final entry in spaceRoles.entries.where((e) => e.key != 1))
+              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+          ],
+          onChanged: (v) => setState(() => role = v!),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('မလုပ်တော့ပါ'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                onPressed: () {
+                  if (form.currentState!.validate()) {
+                    Navigator.pop(context, {
+                      'phoneNumber': phone.text.trim(),
+                      'spaceRoleId': role,
+                    });
+                  }
+                },
+                child: const Text('ဖိတ်ကြားရန်'),
+              ),
+            ),
+          ],
+        ),
+      ],
     ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('မလုပ်တော့ပါ'),
-      ),
-      FilledButton(
-        onPressed: () {
-          if (form.currentState!.validate()) {
-            Navigator.pop(context, {
-              'phoneNumber': phone.text.trim(),
-              'spaceRoleId': role,
-            });
-          }
-        },
-        child: const Text('ဖိတ်ကြားရန်'),
-      ),
-    ],
   );
 }

@@ -4,6 +4,7 @@ import 'package:get/get.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hsum_chaint/core/theme/app_theme.dart';
 import 'package:hsum_chaint/core/theme/theme_controller.dart';
+import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/features/mobile/profile_screen.dart';
 import 'package:hsum_chaint/presentation/widgets/primary_button.dart';
@@ -53,6 +54,29 @@ void main() {
         greaterThanOrEqualTo(4.5),
       );
     }
+  });
+
+  test('input borders, auth hint and primary text meet contrast', () {
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      final scheme = theme.colorScheme;
+      expect(contrast(scheme.outline, scheme.surface), greaterThanOrEqualTo(3));
+      expect(
+        contrast(scheme.primary, theme.scaffoldBackgroundColor),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
+    expect(
+      contrast(AuthColors.hint, AuthColors.background),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      contrast(AuthColors.brand, AuthColors.background),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      contrast(AuthColors.fieldBorder, AuthColors.background),
+      greaterThanOrEqualTo(3),
+    );
   });
 
   testWidgets('profile theme selection persists and changes app appearance', (
