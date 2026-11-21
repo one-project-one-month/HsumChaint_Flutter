@@ -21,29 +21,6 @@ class MobileRepository {
 
   Future<Json> object(String path, {Json? query}) async =>
       Json.from((await call('GET', path, query: query))['data'] ?? {});
-  Future<PageData<Monastery>> monasteries({
-    String keyword = '',
-    bool mine = false,
-    int page = 1,
-  }) async {
-    final path = mine
-        ? '/api/v1/monasteries/mine'
-        : keyword.trim().isEmpty
-        ? '/api/v1/monasteries'
-        : '/api/v1/monasteries/search';
-    return PageData.fromJson(
-      await call(
-        'GET',
-        path,
-        query: {
-          'pageNumber': page,
-          'pageSize': 10,
-          if (!mine && keyword.trim().isNotEmpty) 'keyword': keyword.trim(),
-        },
-      ),
-      Monastery.fromJson,
-    );
-  }
 
   Future<CursorPageData<Monastery>> monasteriesFeed({
     String keyword = '',
@@ -72,32 +49,33 @@ class MobileRepository {
 
   Future<List<Monastery>> allMine() async {
     final items = <Monastery>[];
-    var page = 1;
+    int? cursor;
     while (true) {
-      final result = await monasteries(mine: true, page: page++);
+      final result = await monasteriesFeed(
+        mine: true,
+        lastId: cursor,
+        pageSize: 50,
+      );
       items.addAll(result.items);
-      if (!result.hasNext) return items;
+      if (!result.hasNextPage || result.nextCursor == null) return items;
+      cursor = result.nextCursor;
     }
   }
 
-  Future<PageData<Donation>> donations({
-    int page = 1,
-    int? monasteryId,
-    int? donorId,
-    int? status,
-  }) async => PageData.fromJson(
+  Future<CursorPageData<Json>> membersFeed(
+    int monasteryId, {
+    int? lastId,
+    int pageSize = 15,
+  }) async => CursorPageData.fromJson(
     await call(
       'GET',
-      '/api/v1/donations',
+      '/api/v1/monasteries/$monasteryId/members/feed',
       query: {
-        'pageNumber': page,
-        'pageSize': 10,
-        'monasterySpaceId': ?monasteryId,
-        'donorId': ?donorId,
-        'status': ?status,
+        'pageSize': pageSize,
+        if (lastId != null && lastId > 0) 'lastId': lastId,
       },
     ),
-    Donation.fromJson,
+    (json) => json,
   );
 
   Future<CursorPageData<Donation>> donationsFeed({
@@ -167,11 +145,6 @@ class MobileRepository {
       },
     ),
   );
-  Future<PageData<Json>> list(String path, {int page = 1}) async =>
-      PageData.fromJson(
-        await call('GET', path, query: {'pageNumber': page, 'pageSize': 10}),
-        (json) => json,
-      );
   Future<void> donate(
     Json body, {
     bool manual = false,
@@ -188,7 +161,9 @@ class MobileRepository {
     try {
       final res = await call('GET', '/api/v1/donations/statuses');
       final list = res['data'] as List? ?? [];
-      return list.map((e) => DonationStatusItem.fromJson(Json.from(e))).toList();
+      return list
+          .map((e) => DonationStatusItem.fromJson(Json.from(e)))
+          .toList();
     } catch (_) {
       return [
         for (var i = 0; i < donationStatuses.length; i++)

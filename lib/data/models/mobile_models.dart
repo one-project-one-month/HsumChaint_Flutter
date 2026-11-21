@@ -1,23 +1,5 @@
 typedef Json = Map<String, dynamic>;
 
-class PageData<T> {
-  final List<T> items;
-  final int page, totalPages, totalCount;
-  const PageData(this.items, this.page, this.totalPages, this.totalCount);
-  bool get hasNext => page < totalPages;
-  factory PageData.fromJson(Json json, T Function(Json) parse) {
-    final pagination = Map<String, dynamic>.from(json['pagination'] ?? {});
-    return PageData(
-      (json['data'] as List? ?? [])
-          .map((e) => parse(Map<String, dynamic>.from(e)))
-          .toList(),
-      pagination['pageNumber'] ?? 1,
-      pagination['totalPages'] ?? 1,
-      pagination['totalCount'] ?? 0,
-    );
-  }
-}
-
 class CursorPageData<T> {
   final List<T> items;
   final int? nextCursor;
@@ -70,11 +52,14 @@ class DonationStatusItem {
     required this.label,
   });
   factory DonationStatusItem.fromJson(Json json) => DonationStatusItem(
-    id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+    id: json['id'] is int
+        ? json['id']
+        : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
     name: json['name']?.toString() ?? '',
     label: json['label']?.toString() ?? '',
   );
 }
+
 const spaceRoles = {
   1: 'ကျောင်းထိုင်ဆရာတော်',
   2: 'စီမံခန့်ခွဲသူ',
