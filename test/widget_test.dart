@@ -195,21 +195,34 @@ void main() {
     expect(adapter.requests, hasLength(1));
   });
 
-  test('list and search feeds use different paths and keyword parameter', () async {
-    final adapter = FakeAdapter(
-      (_) => ok([], pagination: {'nextCursor': null, 'hasNextPage': false, 'pageSize': 15}),
-    );
-    final repo = MobileRepository(service(adapter));
-    await repo.monasteriesFeed();
-    await repo.monasteriesFeed(keyword: '  Yangon  ', lastId: 2);
-    await repo.monasteriesFeed(keyword: ' ');
-    expect(adapter.requests[0].path, '/api/v1/monasteries/feed');
-    expect(adapter.requests[0].queryParameters.containsKey('keyword'), isFalse);
-    expect(adapter.requests[1].path, '/api/v1/monasteries/search/feed');
-    expect(adapter.requests[1].queryParameters['keyword'], 'Yangon');
-    expect(adapter.requests[1].queryParameters['lastId'], 2);
-    expect(adapter.requests[2].path, '/api/v1/monasteries/feed');
-  });
+  test(
+    'list and search feeds use different paths and keyword parameter',
+    () async {
+      final adapter = FakeAdapter(
+        (_) => ok(
+          [],
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 15,
+          },
+        ),
+      );
+      final repo = MobileRepository(service(adapter));
+      await repo.monasteriesFeed();
+      await repo.monasteriesFeed(keyword: '  Yangon  ', lastId: 2);
+      await repo.monasteriesFeed(keyword: ' ');
+      expect(adapter.requests[0].path, '/api/v1/monasteries/feed');
+      expect(
+        adapter.requests[0].queryParameters.containsKey('keyword'),
+        isFalse,
+      );
+      expect(adapter.requests[1].path, '/api/v1/monasteries/search/feed');
+      expect(adapter.requests[1].queryParameters['keyword'], 'Yangon');
+      expect(adapter.requests[1].queryParameters['lastId'], 2);
+      expect(adapter.requests[2].path, '/api/v1/monasteries/feed');
+    },
+  );
 
   test('all joined monasteries are loaded across cursor pages', () async {
     final adapter = FakeAdapter((r) {
@@ -495,7 +508,11 @@ void main() {
           [
             {'id': 1, 'message': 'အသိပေးချက်', 'isRead': false},
           ],
-          pagination: {'nextCursor': null, 'hasNextPage': false, 'pageSize': 50},
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 50,
+          },
         );
       }
       return ok([], pagination: pagination);
