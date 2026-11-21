@@ -40,7 +40,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             child: Container(
               height: 280,
               decoration: _bottomGlowDecoration,
-            ).fadeIn(duration: 900.ms),
+            ).fadeIn(duration: 250.ms),
           ),
 
           SafeArea(
@@ -58,7 +58,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         width: 170,
                         height: 170,
                         fit: BoxFit.contain,
-                      ).fadeScaleIn(duration: 900.ms, scaleBegin: 0.84),
+                        semanticLabel: 'ဆွမ်းချိုင့် လိုဂို',
+                      ).fadeScaleIn(duration: 250.ms, scaleBegin: 0.84),
 
                       4.h,
 
@@ -71,7 +72,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           letterSpacing: 0.1,
                         ),
                       ).slideIn(
-                        delay: 220.ms,
+                        delay: 80.ms,
+                        duration: 220.ms,
                         begin: const Offset(0, 0.18),
                         fadeBegin: 0,
                       ),
@@ -90,7 +92,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       height: 1.0,
                     ),
                   ).slideIn(
-                    delay: 320.ms,
+                    delay: 120.ms,
+                    duration: 220.ms,
                     begin: const Offset(0, 0.20),
                     fadeBegin: 0,
                   ),
@@ -110,7 +113,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                       ),
                     ),
                   ).slideIn(
-                    delay: 430.ms,
+                    delay: 160.ms,
+                    duration: 220.ms,
                     begin: Offset(0, 0.20),
                     fadeBegin: 0,
                   ),
@@ -121,7 +125,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     text: 'Login',
                     isLoading: false,
                     onPressed: () => context.push(AppRoutes.loginPath),
-                  ).fadeIn(delay: 560.ms, duration: 700.ms),
+                  ).fadeIn(delay: 200.ms, duration: 220.ms),
 
                   20.h,
 
@@ -165,7 +169,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         ),
                       ),
                     ),
-                  ).fadeIn(delay: 700.ms, duration: 700.ms),
+                  ).fadeIn(delay: 240.ms, duration: 220.ms),
 
                   const Spacer(),
                 ],

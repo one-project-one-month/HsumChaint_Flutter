@@ -139,6 +139,7 @@ class _AnimatedFadeInState extends State<_AnimatedFadeIn>
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     return FadeTransition(opacity: _opacity, child: widget.child);
   }
 }
@@ -209,6 +210,7 @@ class _AnimatedScaleInState extends State<_AnimatedScaleIn>
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     Widget child = ScaleTransition(scale: _scale, child: widget.child);
     if (_opacity != null) {
       child = FadeTransition(opacity: _opacity!, child: child);
@@ -282,6 +284,7 @@ class _AnimatedSlideInState extends State<_AnimatedSlideIn>
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     Widget child = SlideTransition(position: _offset, child: widget.child);
     if (_opacity != null) {
       child = FadeTransition(opacity: _opacity!, child: child);
@@ -355,6 +358,7 @@ class _AnimatedFadeScaleInState extends State<_AnimatedFadeScaleIn>
 
   @override
   Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return widget.child;
     return FadeTransition(
       opacity: _opacity,
       child: ScaleTransition(scale: _scale, child: widget.child),
