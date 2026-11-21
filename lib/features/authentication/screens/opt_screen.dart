@@ -157,49 +157,55 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   }
 
   Widget _otpBox(int index) {
-    return SizedBox(
-      width: 40,
-      height: 52,
-      child: KeyboardListener(
-        focusNode: FocusNode(skipTraversal: true),
-        onKeyEvent: (event) {
-          if (event is KeyDownEvent &&
-              event.logicalKey == LogicalKeyboardKey.backspace) {
-            _onBackspace(index);
-          }
-        },
-        child: TextFormField(
-          controller: _controllers[index],
-          focusNode: _focusNodes[index],
-          keyboardType: TextInputType.number,
-          textAlign: TextAlign.center,
-          maxLength: 1,
-          style: const TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w600,
-            color: _textColor,
-          ),
-          decoration: InputDecoration(
-            counterText: '',
-            contentPadding: EdgeInsets.zero,
-            filled: true,
-            fillColor: Colors.transparent,
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(
-                color: AuthColors.fieldBorder,
-                width: 1.2,
+    return Semantics(
+      label: 'ကုဒ် ${index + 1} / 6',
+      child: SizedBox(
+        width: 40,
+        height: 52,
+        child: KeyboardListener(
+          focusNode: FocusNode(skipTraversal: true),
+          onKeyEvent: (event) {
+            if (event is KeyDownEvent &&
+                event.logicalKey == LogicalKeyboardKey.backspace) {
+              _onBackspace(index);
+            }
+          },
+          child: TextFormField(
+            controller: _controllers[index],
+            focusNode: _focusNodes[index],
+            keyboardType: TextInputType.number,
+            autofillHints: index == 0
+                ? const [AutofillHints.oneTimeCode]
+                : null,
+            textAlign: TextAlign.center,
+            maxLength: 1,
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w600,
+              color: _textColor,
+            ),
+            decoration: InputDecoration(
+              counterText: '',
+              contentPadding: EdgeInsets.zero,
+              filled: true,
+              fillColor: Colors.transparent,
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(
+                  color: AuthColors.fieldBorder,
+                  width: 1.2,
+                ),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(
+                  color: AuthColors.fieldBorder,
+                  width: 1.6,
+                ),
               ),
             ),
-            focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(
-                color: AuthColors.fieldBorder,
-                width: 1.6,
-              ),
-            ),
+            onChanged: (value) => _onOtpChanged(value, index),
           ),
-          onChanged: (value) => _onOtpChanged(value, index),
         ),
       ),
     );
@@ -222,7 +228,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
           const AuthLogo(
             size: 130,
-          ).fadeScaleIn(duration: 850.ms, scaleBegin: 0.86),
+          ).fadeScaleIn(duration: 250.ms, scaleBegin: 0.86),
 
           26.h,
 
@@ -233,7 +239,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               fontWeight: FontWeight.w700,
               color: _textColor,
             ),
-          ).slideIn(delay: 220.ms, begin: Offset(0, 0.10), fadeBegin: 0),
+          ).slideIn(
+            delay: 80.ms,
+            duration: 220.ms,
+            begin: const Offset(0, 0.10),
+            fadeBegin: 0,
+          ),
 
           20.h,
 
@@ -245,7 +256,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               color: _textColor,
               height: 1.35,
             ),
-          ).fadeIn(delay: 280.ms, duration: 600.ms),
+          ).fadeIn(delay: 120.ms, duration: 220.ms),
 
           14.h,
 
@@ -271,14 +282,14 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 ),
               ],
             ),
-          ).fadeIn(delay: 340.ms, duration: 600.ms),
+          ).fadeIn(delay: 150.ms, duration: 220.ms),
 
           18.h,
 
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List.generate(6, _otpBox),
-          ).fadeIn(delay: 420.ms, duration: 650.ms),
+          ).fadeIn(delay: 180.ms, duration: 220.ms),
 
           20.h,
 
@@ -287,7 +298,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
               text: 'အတည်ပြုမည်',
               isLoading: _authController.isOtpLoading.value,
               onPressed: _verifyOtp,
-            ).fadeIn(delay: 520.ms, duration: 700.ms),
+            ).fadeIn(delay: 210.ms, duration: 220.ms),
           ),
 
           18.h,
@@ -300,21 +311,20 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
                 style: TextStyle(fontSize: 14, color: _subtleTextColor),
               ),
               6.h,
-              GestureDetector(
-                onTap: _resendOtp,
+              TextButton(
+                onPressed: _secondsLeft > 0 ? null : _resendOtp,
                 child: Text(
                   _secondsLeft > 0
                       ? 'စက္ကန့် $_secondsLeft အတွင်း ပြန်ပို့မည်'
                       : 'ကုဒ် အသစ်ပြန်ပို့မည်',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 14,
-                    color: AuthColors.brand,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ],
-          ).fadeIn(delay: 620.ms, duration: 700.ms),
+          ).fadeIn(delay: 240.ms, duration: 220.ms),
 
           40.h,
         ],
