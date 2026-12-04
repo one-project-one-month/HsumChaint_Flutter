@@ -336,17 +336,9 @@ class AuthController extends GetxController {
     );
   }
 
-  Future<bool> requestOtp({
-    required String destination,
-    String channel = 'EMAIL',
-    required String purpose,
-  }) async {
+  Future<bool> requestRegisterOtp(String destination) async {
     isOtpLoading.value = true;
-    final (failure, ok) = await _authRepository.requestOtp(
-      destination: destination,
-      channel: channel,
-      purpose: purpose,
-    );
+    final (failure, ok) = await _authRepository.requestRegisterOtp(destination);
     isOtpLoading.value = false;
 
     if (failure != null || !ok) {
@@ -374,56 +366,15 @@ class AuthController extends GetxController {
     return true;
   }
 
-  Future<bool> verifyOtp({
-    required String destination,
-    String channel = 'EMAIL',
-    required String purpose,
-    required String otp,
-  }) async {
-    if (otp.isEmpty || otp.length < 6) {
-      DialogHelper.showErrorSnackbar(
-        title: 'ကုဒ် မမှန်ကန်ပါ',
-        message: 'ကျေးဇူးပြု၍ ဂဏန်း ၆ လုံးပါ အတည်ပြုကုဒ်ကို ရိုက်ထည့်ပါ။',
-      );
-      return false;
-    }
-
-    isOtpLoading.value = true;
-    final (failure, ok) = await _authRepository.verifyOtp(
-      destination: destination,
-      channel: channel,
-      purpose: purpose,
-      otp: otp,
-    );
-    isOtpLoading.value = false;
-
-    if (failure != null || !ok) {
-      DialogHelper.showErrorSnackbar(
-        title: 'အတည်ပြု မအောင်မြင်ပါ',
-        message:
-            failure?.message ??
-            'အတည်ပြုကုဒ် မှန်ကန်မှု မရှိပါ။ ပြန်လည် စစ်ဆေးပေးပါ။',
-      );
-      return false;
-    }
-
-    DialogHelper.showSuccessSnackbar(
-      title: 'အတည်ပြုပြီးပါပြီ',
-      message: 'အီးမေးလ် အတည်ပြုခြင်း အောင်မြင်ပါသည်။',
-    );
-    return true;
-  }
-
   Future<void> resendOtp({
     required String destination,
-    String channel = 'EMAIL',
     required String purpose,
   }) async {
-    final (failure, success) = await _authRepository.resendOtp(
-      destination: destination,
-      channel: channel,
-      purpose: purpose,
-    );
+    isOtpLoading.value = true;
+    final (failure, success) = purpose == 'RESET_PASSWORD'
+        ? await _authRepository.forgotPassword(destination)
+        : await _authRepository.requestRegisterOtp(destination);
+    isOtpLoading.value = false;
 
     if (failure != null || !success) {
       final msg = failure?.message ?? '';

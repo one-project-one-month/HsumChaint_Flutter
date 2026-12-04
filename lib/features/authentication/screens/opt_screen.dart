@@ -13,13 +13,11 @@ class OtpVerificationScreen extends StatefulWidget {
     super.key,
     required this.destination,
     this.purpose = 'VERIFY_EMAIL',
-    this.channel = 'EMAIL',
     this.isMonk = false,
   });
 
   final String destination;
   final String purpose;
-  final String channel;
   final bool isMonk;
 
   @override
@@ -106,19 +104,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           });
       return;
     }
-
-    _authController
-        .verifyOtp(
-          destination: widget.destination,
-          channel: widget.channel,
-          purpose: widget.purpose,
-          otp: _otp,
-        )
-        .then((success) {
-          if (success && mounted) {
-            context.go('/login');
-          }
-        });
   }
 
   void _resendOtp() {
@@ -135,13 +120,9 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
     _startTimer();
 
-    final purpose = widget.purpose == 'REGISTER'
-        ? 'VERIFY_EMAIL'
-        : widget.purpose;
     _authController.resendOtp(
       destination: widget.destination,
-      channel: widget.channel,
-      purpose: purpose,
+      purpose: widget.purpose,
     );
   }
 

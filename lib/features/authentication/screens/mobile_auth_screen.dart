@@ -297,11 +297,7 @@ class _MobileAuthScreenState extends State<MobileAuthScreen> {
     auth.isLoading.value = true;
     try {
       final email = auth.emailController.text.trim();
-      final otpSent = await auth.requestOtp(
-        destination: email,
-        channel: 'EMAIL',
-        purpose: 'VERIFY_EMAIL',
-      );
+      final otpSent = await auth.requestRegisterOtp(email);
       if (otpSent && mounted) {
         context.push(
           AppRoutes.optPath,
