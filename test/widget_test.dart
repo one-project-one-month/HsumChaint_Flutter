@@ -111,7 +111,7 @@ void main() {
     },
   );
 
-  test('register uses one endpoint and numeric system roles', () async {
+  test('register uses dedicated donor and monk endpoints without roleId', () async {
     final adapter = FakeAdapter((request) => ok(null));
     Get.put(service(adapter));
     final provider = AuthProvider();
@@ -129,13 +129,11 @@ void main() {
       monasteryName: 'ကျောင်း',
       monasteryAddress: 'ရန်ကုန်',
     );
-    expect(
-      adapter.requests.map((r) => r.path),
-      everyElement('/api/v1/auth/register'),
-    );
-    expect(adapter.requests[0].data['roleId'], 3);
+    expect(adapter.requests[0].path, '/api/v1/auth/register/donor');
+    expect(adapter.requests[0].data.containsKey('roleId'), isFalse);
     expect(adapter.requests[0].data['email'], 'donor@example.com');
-    expect(adapter.requests[1].data['roleId'], 2);
+    expect(adapter.requests[1].path, '/api/v1/auth/register/monk');
+    expect(adapter.requests[1].data.containsKey('roleId'), isFalse);
     expect(adapter.requests[1].data['email'], 'monk@example.com');
     expect(adapter.requests[1].data['monasteryName'], 'ကျောင်း');
     expect(adapter.requests[1].data.containsKey('monastery_name'), isFalse);
@@ -151,7 +149,7 @@ void main() {
       password: 'secret',
       otp: '123456',
     );
-    expect(adapter.requests[0].path, '/api/v1/auth/register');
+    expect(adapter.requests[0].path, '/api/v1/auth/register/donor');
     expect(adapter.requests[0].data['otp'], '123456');
   });
 
@@ -159,7 +157,7 @@ void main() {
     'registration auto-login unwraps session and establishes user',
     () async {
       final adapter = FakeAdapter((request) {
-        if (request.path == '/api/v1/auth/register') return ok(session);
+        if (request.path == '/api/v1/auth/register/donor') return ok(session);
         expect(request.path, '/api/v1/user/7');
         expect(request.headers['Authorization'], 'Bearer access');
         return ok({
@@ -181,6 +179,51 @@ void main() {
       expect(user, isNotNull);
       expect(user!.name, 'အလှူရှင်သစ်');
       expect(user.token, 'access');
+    },
+  );
+
+  test(
+    'requestRegisterOtp and forgotPassword send only destination without channel or purpose',
+    () async {
+      final adapter = FakeAdapter((_) => ok(null));
+      Get.put(service(adapter));
+      final provider = AuthProvider();
+
+      await provider.requestRegisterOtp('register@example.com');
+      await provider.forgotPassword('forgot@example.com');
+
+      expect(adapter.requests[0].path, '/api/v1/auth/register/request-otp');
+      expect(adapter.requests[0].data, {'destination': 'register@example.com'});
+      expect(adapter.requests[1].path, '/api/v1/auth/forgot-password');
+      expect(adapter.requests[1].data, {'destination': 'forgot@example.com'});
+    },
+  );
+
+  test(
+    'AuthController resendOtp routes REGISTER to register/request-otp and RESET_PASSWORD to forgot-password',
+    () async {
+      Get.testMode = true;
+      try {
+        final adapter = FakeAdapter((_) => ok(null));
+        Get.put(service(adapter));
+        final controller = AuthController(AuthRepository(AuthProvider()));
+
+        await controller.resendOtp(
+          destination: 'reg@example.com',
+          purpose: 'REGISTER',
+        );
+        await controller.resendOtp(
+          destination: 'reset@example.com',
+          purpose: 'RESET_PASSWORD',
+        );
+
+        expect(adapter.requests[0].path, '/api/v1/auth/register/request-otp');
+        expect(adapter.requests[0].data, {'destination': 'reg@example.com'});
+        expect(adapter.requests[1].path, '/api/v1/auth/forgot-password');
+        expect(adapter.requests[1].data, {'destination': 'reset@example.com'});
+      } finally {
+        Get.testMode = false;
+      }
     },
   );
 
