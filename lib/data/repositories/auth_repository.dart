@@ -101,48 +101,14 @@ class AuthRepository {
     }
   }
 
-  Future<(Failure?, bool)> requestOtp({
-    required String destination,
-    String channel = 'EMAIL',
-    required String purpose,
-  }) async {
+  Future<(Failure?, bool)> requestRegisterOtp(String destination) async {
     try {
-      await _provider.requestOtp(
-        destination: destination,
-        channel: channel,
-        purpose: purpose,
-      );
+      await _provider.requestRegisterOtp(destination);
       return (null, true);
     } catch (e) {
       return (ServerFailure(_errorMessage(e)), false);
     }
   }
-
-  Future<(Failure?, bool)> verifyOtp({
-    required String destination,
-    String channel = 'EMAIL',
-    required String purpose,
-    required String otp,
-  }) async {
-    try {
-      await _provider.verifyOtp(
-        destination: destination,
-        channel: channel,
-        purpose: purpose,
-        code: otp,
-      );
-      return (null, true);
-    } catch (e) {
-      return (ServerFailure(_errorMessage(e)), false);
-    }
-  }
-
-  Future<(Failure?, bool)> resendOtp({
-    required String destination,
-    String channel = 'EMAIL',
-    required String purpose,
-  }) =>
-      requestOtp(destination: destination, channel: channel, purpose: purpose);
 
   Future<(Failure?, bool)> forgotPassword(String email) async {
     try {
