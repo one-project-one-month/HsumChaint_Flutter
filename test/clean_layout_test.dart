@@ -1,7 +1,6 @@
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:get/get.dart';
 import 'package:hsum_chaint/data/providers/auth_provider.dart';
 import 'package:hsum_chaint/data/repositories/auth_repository.dart';
@@ -42,7 +41,7 @@ void main() {
     await tester.pumpAndSettle();
     final month = DateTime.now();
     final label =
-        '${DateFormat.yMMMd('my').format(DateTime(month.year, month.month, 15))} · 0 လှူဒါန်းမှု';
+        '${burmeseDayMonth(DateTime(month.year, month.month, 15))} · ၀ လှူဒါန်းမှု';
     await tester.ensureVisible(find.bySemanticsLabel(label));
     await tester.tap(find.bySemanticsLabel(label));
     await tester.pumpAndSettle();

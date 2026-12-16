@@ -183,7 +183,7 @@ void main() {
       );
       await tester.tap(add);
       await tester.pumpAndSettle();
-      await submit(tester, 'အစုလိုက် 1 ခု တင်သွင်းရန်');
+      await submit(tester, 'အစုလိုက် ၁ ခု တင်သွင်းရန်');
       expect(adapter.requests.single.path, '/api/v1/donations/batch');
       expect(adapter.requests.single.data['monasterySpaceId'], 4);
       expect(adapter.requests.single.data['donations'], hasLength(1));
@@ -484,7 +484,10 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    expect(find.byType(SegmentedButton<ThemeMode>), findsOneWidget);
+    expect(find.text('စနစ်အတိုင်း'), findsOneWidget);
+    expect(find.text('နေ့အလင်း'), findsOneWidget);
+    expect(find.text('ညမှောင်'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -629,4 +632,169 @@ void main() {
       expect(find.text('ကျောင်းတိုက်ဖျက်ရန်'), findsNothing);
     },
   );
+
+  testWidgets('monk pending donation card supports 1-tap quick accept', (
+    tester,
+  ) async {
+    // Arrange
+    const testMonastery = Monastery(
+      id: 4,
+      name: 'ကျောင်းတိုက်',
+      spacePermissions: {
+        'Donation.Review',
+        'Donation.Schedule',
+        'Donation.Cancel',
+      },
+    );
+    final adapter = FakeAdapter((_) => ok({'id': 11, 'status': 1}));
+    var changed = false;
+    final pendingDonation = Donation.fromJson({
+      'id': 11,
+      'monasterySpaceId': 4,
+      'donorId': 2,
+      'donorName': 'Ko Donor',
+      'donationType': 1,
+      'status': 0,
+      'amount': 50000,
+    });
+
+    // Act
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: DonationCard(
+            donation: pendingDonation,
+            repo: MobileRepository(service(adapter)),
+            user: monk,
+            mine: const [testMonastery],
+            onChanged: () => changed = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('လက်ခံမည်'), findsOneWidget);
+    expect(find.text('ငြင်းပယ်မည်'), findsOneWidget);
+
+    await tester.tap(find.text('လက်ခံမည်'));
+    await tester.pumpAndSettle();
+
+    expect(adapter.requests.single.path, '/api/v1/donations/11/review');
+    expect(adapter.requests.single.data['status'], 1);
+    expect(changed, isTrue);
+  });
+
+  testWidgets('donation detail opens bottom sheet with 4-step timeline', (
+    tester,
+  ) async {
+    // Arrange
+    const testMonastery = Monastery(id: 4, name: 'ကျောင်းတိုက်');
+    final adapter = FakeAdapter(
+      (_) => ok({
+        'id': 12,
+        'monasterySpaceId': 4,
+        'donorId': 2,
+        'donorName': 'Ko Donor',
+        'donationType': 1,
+        'status': 2,
+        'amount': 30000,
+      }),
+    );
+    final scheduledDonation = Donation.fromJson({
+      'id': 12,
+      'monasterySpaceId': 4,
+      'donorId': 2,
+      'donorName': 'Ko Donor',
+      'donationType': 1,
+      'status': 2,
+      'amount': 30000,
+    });
+
+    // Act
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: DonationCard(
+            donation: scheduledDonation,
+            repo: MobileRepository(service(adapter)),
+            user: donor,
+            mine: const [testMonastery],
+            onChanged: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('လုပ်ဆောင်ချက်များ'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('အသေးစိတ်'));
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('အလှူမှတ်တမ်း #၁၂'), findsNWidgets(2));
+    expect(find.text('စောင့်ဆိုင်းဆဲ'), findsOneWidget);
+    expect(find.text('လက်ခံပြီး'), findsOneWidget);
+    expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsOneWidget);
+    expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('donations screen adapts to 2-column grid on wide viewports', (
+    tester,
+  ) async {
+    // Arrange
+    const testMonastery = Monastery(id: 4, name: 'ကျောင်းတိုက်');
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final adapter = FakeAdapter(
+      (_) => ok([
+        {
+          'id': 21,
+          'monasterySpaceId': 4,
+          'donorId': 2,
+          'donorName': 'Donor A',
+          'donationType': 1,
+          'status': 1,
+          'amount': 10000,
+        },
+        {
+          'id': 22,
+          'monasterySpaceId': 4,
+          'donorId': 2,
+          'donorName': 'Donor B',
+          'donationType': 0,
+          'status': 0,
+          'amount': 20000,
+        },
+      ]),
+    );
+
+    // Act
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: DonationsScreen(
+            repo: MobileRepository(service(adapter)),
+            user: donor,
+            mine: const [testMonastery],
+            onChanged: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert: both cards appear side by side at the same Y coordinate.
+    final cardA = tester.getTopLeft(find.byKey(const ValueKey(21)));
+    final cardB = tester.getTopLeft(find.byKey(const ValueKey(22)));
+    expect(cardA.dy, closeTo(cardB.dy, 1));
+    expect(cardB.dx, greaterThan(cardA.dx));
+    expect(tester.takeException(), isNull);
+  });
 }
