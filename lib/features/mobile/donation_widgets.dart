@@ -117,7 +117,7 @@ class _DonationCardState extends State<DonationCard> {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'အလှူမှတ်တမ်း #${toBurmeseDigits('${d.id}')}',
+                        'အလှူမှတ်တမ်း ${toBurmeseDigits('${d.id}')}',
                         style: muted,
                       ),
                     ],
@@ -371,7 +371,7 @@ class _DonationCardState extends State<DonationCard> {
     if (action == 'detail') {
       await showAppBottomSheet<void>(
         context: context,
-        title: 'အလှူမှတ်တမ်း #${toBurmeseDigits('${d.id}')}',
+        title: 'အလှူမှတ်တမ်း ${toBurmeseDigits('${d.id}')}',
         builder: (sheetContext) => LoadView(
           future: widget.repo.getDonation(d.id),
           retry: () {
@@ -404,9 +404,18 @@ class _DonationCardState extends State<DonationCard> {
       );
       if (body == null || !mounted) return;
     } else if (action == 'schedule') {
-      final pickup = await pickDateTime(context, initial: d.pickup);
+      final beforeNoon = d.type == 1;
+      final pickup = await pickDateTime(
+        context,
+        initial: d.pickup,
+        beforeNoonOnly: beforeNoon,
+      );
       if (pickup == null || !mounted) return;
-      final dropoff = await pickDateTime(context, initial: d.dropoff ?? pickup);
+      final dropoff = await pickDateTime(
+        context,
+        initial: d.dropoff ?? pickup,
+        beforeNoonOnly: beforeNoon,
+      );
       if (dropoff == null || !mounted) return;
       if (dropoff.isBefore(pickup)) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -832,6 +841,277 @@ class _DonationTimeline extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// Full-screen donation detail page with 4-step timeline and direct status actions.
+class DonationDetailPage extends StatefulWidget {
+  final Donation donation;
+  final MobileRepository repo;
+  final UserModel user;
+  final List<Monastery> mine;
+  final List<DonationStatusItem> statuses;
+  const DonationDetailPage({
+    super.key,
+    required this.donation,
+    required this.repo,
+    required this.user,
+    required this.mine,
+    this.statuses = const [],
+  });
+
+  @override
+  State<DonationDetailPage> createState() => _DonationDetailPageState();
+}
+
+class _DonationDetailPageState extends State<DonationDetailPage> {
+  late Future<Json> _future;
+  bool _busy = false;
+  bool _changed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.repo.getDonation(widget.donation.id);
+  }
+
+  void _reload() =>
+      setState(() => _future = widget.repo.getDonation(widget.donation.id));
+
+  Future<void> _runStatusAction(Donation d, String action, {Json? body}) async {
+    Json? payload = body;
+    if (action == 'status' && payload == null) {
+      payload = await showAppBottomSheet<Json>(
+        context: context,
+        title: 'အလှူမှတ်တမ်း အခြေအနေ ပြောင်းရန်',
+        builder: (_) => _UpdateStatusSheet(
+          currentStatus: d.status,
+          statuses: widget.statuses,
+        ),
+      );
+      if (payload == null || !mounted) return;
+    } else if (action == 'review' && payload == null) {
+      payload = await showAppBottomSheet<Json>(
+        context: context,
+        title: 'အလှူမှတ်တမ်း စစ်ဆေးရန်',
+        builder: (_) => const _ReviewSheet(),
+      );
+      if (payload == null || !mounted) return;
+    } else if (action == 'schedule') {
+      final beforeNoon = d.type == 1;
+      final pickup = await pickDateTime(
+        context,
+        initial: d.pickup,
+        beforeNoonOnly: beforeNoon,
+      );
+      if (pickup == null || !mounted) return;
+      final dropoff = await pickDateTime(
+        context,
+        initial: d.dropoff ?? pickup,
+        beforeNoonOnly: beforeNoon,
+      );
+      if (dropoff == null || !mounted) return;
+      if (dropoff.isBefore(pickup)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('ပြန်ပို့ချိန်သည် ကြိုယူချိန်နောက် ဖြစ်ရပါမည်။'),
+          ),
+        );
+        return;
+      }
+      payload = {
+        'pickupTime': pickup.toUtc().toIso8601String(),
+        'dropoffTime': dropoff.toUtc().toIso8601String(),
+      };
+    } else if (payload == null) {
+      if (!await confirmAction(
+            context,
+            action == 'cancel'
+                ? 'ဤလှူဒါန်းမှုကို ပယ်ဖျက်ရန်'
+                : 'ကပ်လှူပြီးစီးကြောင်း အတည်ပြုရန်',
+          ) ||
+          !mounted) {
+        return;
+      }
+    }
+
+    setState(() => _busy = true);
+    final ok = await runAction(
+      context,
+      () => widget.repo.donationAction(d.id, action, body: payload),
+    );
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (ok) {
+        _changed = true;
+        _future = widget.repo.getDonation(d.id);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return PopScope<bool>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.pop(context, _changed);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            tooltip: 'နောက်သို့',
+            onPressed: _busy ? null : () => Navigator.pop(context, _changed),
+            icon: const Icon(Icons.arrow_back),
+          ),
+          title: Text(
+            'အလှူမှတ်တမ်း ${toBurmeseDigits('${widget.donation.id}')}',
+            style: const TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        body: SafeArea(
+          child: LoadView(
+            future: _future,
+            retry: _reload,
+            builder: (json) {
+              final detail = Donation.fromJson(json);
+              final monastery = widget.mine
+                  .where((m) => m.id == detail.monasteryId)
+                  .firstOrNull;
+              final canReview =
+                  monastery?.hasSpacePermission('Donation.Review') == true &&
+                  widget.user.can('Donation.Review');
+              final canSchedule =
+                  monastery?.hasSpacePermission('Donation.Schedule') == true &&
+                  widget.user.can('Donation.Schedule');
+              final canCancel =
+                  (monastery?.hasSpacePermission('Donation.Cancel') == true ||
+                      detail.donorId?.toString() == widget.user.id) &&
+                  widget.user.can('Donation.Cancel');
+
+              return Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [
+                      if (_busy)
+                        const Padding(
+                          padding: EdgeInsets.only(bottom: 12),
+                          child: LinearProgressIndicator(),
+                        ),
+                      Card(
+                        margin: EdgeInsets.zero,
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: _DonationDetailContent(
+                            detail: detail,
+                            statuses: widget.statuses,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (canReview && detail.status == 0) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: scheme.error,
+                                  side: BorderSide(
+                                    color: scheme.error.withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                onPressed: _busy
+                                    ? null
+                                    : () => _runStatusAction(detail, 'review'),
+                                icon: const Icon(Icons.close, size: 18),
+                                label: const Text('ငြင်းပယ်မည်'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: TactileFeedbackWrapper(
+                                enabled: !_busy,
+                                child: FilledButton.icon(
+                                  onPressed: _busy
+                                      ? null
+                                      : () => _runStatusAction(
+                                          detail,
+                                          'review',
+                                          body: {'status': 1, 'note': ''},
+                                        ),
+                                  icon: const Icon(Icons.check, size: 18),
+                                  label: const Text('လက်ခံမည်'),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                      ],
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: [
+                          if (canSchedule &&
+                              (detail.status == 0 || detail.status == 1))
+                            OutlinedButton.icon(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _runStatusAction(detail, 'schedule'),
+                              icon: const Icon(
+                                Icons.schedule_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('အချိန်သတ်မှတ်ရန်'),
+                            ),
+                          if (canSchedule &&
+                              (detail.status == 1 || detail.status == 2))
+                            FilledButton.icon(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _runStatusAction(detail, 'complete'),
+                              icon: const Icon(
+                                Icons.check_circle_outline,
+                                size: 18,
+                              ),
+                              label: const Text('ကပ်လှူပြီးစီး'),
+                            ),
+                          if ((canReview || canSchedule) && detail.status != 3)
+                            OutlinedButton.icon(
+                              onPressed: _busy
+                                  ? null
+                                  : () => _runStatusAction(detail, 'status'),
+                              icon: const Icon(
+                                Icons.sync_alt_outlined,
+                                size: 18,
+                              ),
+                              label: const Text('အခြေအနေ ပြောင်းရန်'),
+                            ),
+                          if (canCancel && detail.isActive)
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: scheme.error,
+                              ),
+                              onPressed: _busy
+                                  ? null
+                                  : () => _runStatusAction(detail, 'cancel'),
+                              icon: const Icon(Icons.cancel_outlined, size: 18),
+                              label: const Text('ပယ်ဖျက်ရန်'),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ),
     );
   }
 }

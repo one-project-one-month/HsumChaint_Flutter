@@ -44,7 +44,9 @@ String friendlyError(Object error) {
 }
 
 const _burmeseDigits = ['၀', '၁', '၂', '၃', '၄', '၅', '၆', '၇', '၈', '၉'];
-const _burmeseMonths = [
+
+/// Full Burmese month names indexed 0 (January) through 11 (December).
+const burmeseMonths = [
   'ဇန်နဝါရီ',
   'ဖေဖော်ဝါရီ',
   'မတ်',
@@ -80,22 +82,41 @@ String burmeseNumber(num value) =>
 /// Formats a month and year in full Burmese (e.g. `ဒီဇင်ဘာ ၂၀၂၆`).
 String burmeseMonthYear(DateTime date) {
   final local = date.toLocal();
-  return '${_burmeseMonths[local.month - 1]} ${toBurmeseDigits('${local.year}')}';
+  return '${burmeseMonths[local.month - 1]} ${toBurmeseDigits('${local.year}')}';
 }
 
 /// Formats day and month in full Burmese (e.g. `၁၂ ဒီဇင်ဘာ`).
 String burmeseDayMonth(DateTime date) {
   final local = date.toLocal();
-  return '${toBurmeseDigits('${local.day}')} ${_burmeseMonths[local.month - 1]}';
+  return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]}';
 }
+
+/// Respectful reminder that Burmese Buddhist monks do not consume food after noon.
+const foodBeforeNoonMessage =
+    'သံဃာတော်များ မွန်းလွဲ ၁၂:၀၀ နာရီနောက်ပိုင်း ဆွမ်းဘုဉ်းပေးလေ့မရှိသဖြင့် နံနက် ၁၂:၀၀ နာရီမတိုင်မီ အချိန်ကိုသာ ရွေးချယ်ပေးပါ။';
+
+/// Formats a 24-hour clock value into natural Burmese 12-hour time (e.g. `နံနက် ၆:၀၀`, `ည ၈:၃၀`).
+String burmeseTime(int hour, int minute) {
+  final period = switch (hour) {
+    < 12 => 'နံနက်',
+    < 16 => 'နေ့လယ်',
+    < 19 => 'ညနေ',
+    _ => 'ည',
+  };
+  final h12 = hour % 12 == 0 ? 12 : hour % 12;
+  final mm = minute.toString().padLeft(2, '0');
+  return '$period ${toBurmeseDigits('$h12:$mm')}';
+}
+
+/// Formats a [TimeOfDay] in Burmese 12-hour format.
+String timeOfDayLabel(TimeOfDay? time) =>
+    time == null ? 'မသတ်မှတ်ရသေးပါ' : burmeseTime(time.hour, time.minute);
 
 String dateLabel(DateTime? date) {
   if (date == null) return 'အချိန် မသတ်မှတ်ရသေးပါ';
   final local = date.toLocal();
-  final hh = local.hour.toString().padLeft(2, '0');
-  final mm = local.minute.toString().padLeft(2, '0');
-  return '${toBurmeseDigits('${local.day}')} ${_burmeseMonths[local.month - 1]} '
-      '${toBurmeseDigits('${local.year}')} • ${toBurmeseDigits('$hh:$mm')}';
+  return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]} '
+      '${toBurmeseDigits('${local.year}')} • ${burmeseTime(local.hour, local.minute)}';
 }
 
 /// Reusable Shimmer Skeleton Card matching the Card theme shape
@@ -408,6 +429,7 @@ Future<bool> runAction(
 Future<DateTime?> pickDateTime(
   BuildContext context, {
   DateTime? initial,
+  bool beforeNoonOnly = false,
 }) async {
   final current = (initial ?? DateTime.now()).toLocal();
   final date = await showDatePicker(
@@ -417,11 +439,17 @@ Future<DateTime?> pickDateTime(
     lastDate: DateTime(2100, 12, 31),
   );
   if (date == null || !context.mounted) return null;
-  final time = await showTimePicker(
-    context: context,
-    initialTime: TimeOfDay.fromDateTime(current),
-  );
-  if (time == null) return null;
+  final initialTime = beforeNoonOnly && (initial == null || current.hour >= 12)
+      ? const TimeOfDay(hour: 6, minute: 0)
+      : TimeOfDay.fromDateTime(current);
+  final time = await showTimePicker(context: context, initialTime: initialTime);
+  if (time == null || !context.mounted) return null;
+  if (beforeNoonOnly && time.hour >= 12) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(foodBeforeNoonMessage)));
+    return null;
+  }
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
@@ -683,7 +711,8 @@ Future<(int?, int?)?> showDonationFilters(
   required int? monasteryId,
   required int? status,
   List<DonationStatusItem> statuses = const [],
-  String scopeLabel = 'မိမိ၏ လှူဒါန်းမှုများ',
+  String title = 'ကျောင်းတိုက်များ',
+  String scopeLabel = 'မိမိ၏ ကျောင်းတိုက်များ',
 }) {
   var draftMonastery = monasteryId, draftStatus = status;
   return showModalBottomSheet<(int?, int?)>(
@@ -713,7 +742,7 @@ Future<(int?, int?)?> showDonationFilters(
                   children: [
                     Expanded(
                       child: Text(
-                        'စစ်ထုတ်ရန်',
+                        title,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),

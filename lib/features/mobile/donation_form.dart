@@ -334,6 +334,31 @@ class _DonationFormState extends State<DonationForm> {
                       (d) => dropoff = d,
                     ),
                   ],
+                  if (type == 1)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline,
+                            size: 16,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'ဆွမ်းအလှူအတွက် နံနက် ၁၂:၀၀ နာရီ (မွန်းတည့်) မတိုင်မီ အချိန်ကိုသာ ရွေးချယ်နိုင်ပါသည်။',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (manual && !recurring) ...[
                     OutlinedButton.icon(
                       onPressed: busy
@@ -456,7 +481,11 @@ class _DonationFormState extends State<DonationForm> {
     onTap: busy
         ? null
         : () async {
-            final next = await pickDateTime(context, initial: value);
+            final next = await pickDateTime(
+              context,
+              initial: value,
+              beforeNoonOnly: type == 1,
+            );
             if (next != null && mounted) setState(() => update(next));
           },
   );
@@ -467,7 +496,7 @@ class _DonationFormState extends State<DonationForm> {
   ) => ListTile(
     contentPadding: EdgeInsets.zero,
     title: Text(label),
-    subtitle: Text(value?.format(context) ?? 'မသတ်မှတ်ရသေးပါ'),
+    subtitle: Text(timeOfDayLabel(value)),
     trailing: value == null
         ? const Icon(Icons.schedule)
         : IconButton(
@@ -482,10 +511,30 @@ class _DonationFormState extends State<DonationForm> {
               context: context,
               initialTime: value ?? const TimeOfDay(hour: 6, minute: 0),
             );
-            if (next != null && mounted) setState(() => update(next));
+            if (next == null || !mounted) return;
+            if (type == 1 && next.hour >= 12) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(content: Text(foodBeforeNoonMessage)),
+              );
+              return;
+            }
+            setState(() => update(next));
           },
   );
   bool _validTimes() {
+    if (type == 1) {
+      final afterNoon = recurring
+          ? (pickupTime != null && pickupTime!.hour >= 12) ||
+                (dropoffTime != null && dropoffTime!.hour >= 12)
+          : (pickup != null && pickup!.toLocal().hour >= 12) ||
+                (dropoff != null && dropoff!.toLocal().hour >= 12);
+      if (afterNoon) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text(foodBeforeNoonMessage)));
+        return false;
+      }
+    }
     final invalid = recurring
         ? pickupTime != null &&
               dropoffTime != null &&

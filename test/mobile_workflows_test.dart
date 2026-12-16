@@ -735,7 +735,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(find.text('အလှူမှတ်တမ်း #၁၂'), findsNWidgets(2));
+    expect(find.text('အလှူမှတ်တမ်း ၁၂'), findsNWidgets(2));
     expect(find.text('စောင့်ဆိုင်းဆဲ'), findsOneWidget);
     expect(find.text('လက်ခံပြီး'), findsOneWidget);
     expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsOneWidget);
