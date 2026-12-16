@@ -1,4 +1,3 @@
-import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -6,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hsum_chaint/features/authentication/controllers/auth_controller.dart';
 import 'package:hsum_chaint/features/authentication/screens/forgotpwd_screen.dart';
 import 'package:hsum_chaint/features/authentication/screens/resetpwd_screen.dart';
+import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/presentation/widgets/custom_text_field.dart';
 import 'package:hsum_chaint/utils/extensions/num_extensions.dart';
 
@@ -68,41 +68,41 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     if (currentPassword.isEmpty ||
         newPassword.isEmpty ||
         confirmPassword.isEmpty) {
-      Get.snackbar('Required', 'Please fill in all password fields');
+      Get.snackbar('လိုအပ်ချက်', 'စကားဝှက်အကွက်များကို အပြည့်အစုံ ဖြည့်ပါ။');
       return;
     }
 
     if (otp.isEmpty || otp.length < 6) {
       Get.snackbar(
-        'Required',
-        'Please enter the 6-digit OTP code sent to your email',
+        'လိုအပ်ချက်',
+        'သင့်အီးမေးလ်သို့ ပေးပို့ထားသော ဂဏန်း ၆ လုံးပါ ကုဒ်ကို ရိုက်ထည့်ပါ။',
       );
       return;
     }
 
     if (newPassword.length < 6) {
-      Get.snackbar('Invalid', 'Password must be at least 6 characters');
+      Get.snackbar('မမှန်ကန်ပါ', 'စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။');
       return;
     }
 
     if (!RegExp(r'^[\x21-\x7E]+$').hasMatch(currentPassword) ||
         !RegExp(r'^[\x21-\x7E]+$').hasMatch(newPassword)) {
       Get.snackbar(
-        'Invalid',
-        'Password must contain English characters and symbols only',
+        'မမှန်ကန်ပါ',
+        'စကားဝှက်သည် အင်္ဂလိပ်စာလုံးနှင့် သင်္ကေတများသာ ဖြစ်ရပါမည်။',
       );
       return;
     }
 
     if (newPassword != confirmPassword) {
-      Get.snackbar('Invalid', 'Passwords do not match');
+      Get.snackbar('မမှန်ကန်ပါ', 'စကားဝှက်နှစ်ခု တူညီမှု မရှိပါ။');
       return;
     }
 
     if (currentPassword == newPassword) {
       Get.snackbar(
-        'Invalid',
-        'New password cannot be the same as current password',
+        'မမှန်ကန်ပါ',
+        'စကားဝှက်အသစ်သည် လက်ရှိစကားဝှက်နှင့် မတူညီရပါ။',
       );
       return;
     }
@@ -130,17 +130,18 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Obx(
       () => PasswordPageWrapper(
-        title: 'Change Password',
-        buttonText: 'Save',
+        title: 'စကားဝှက် ပြောင်းရန်',
+        buttonText: 'သိမ်းဆည်းရန်',
         isLoading: auth.isLoading.value,
         onPressed: _save,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             24.h,
-            const FieldLabel('Current Password'),
+            const FieldLabel('လက်ရှိ စကားဝှက်'),
             10.h,
             PasswordField(
               controller: currentPasswordController,
@@ -154,7 +155,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               },
             ),
             18.h,
-            const FieldLabel('New Password'),
+            const FieldLabel('စကားဝှက်အသစ်'),
             10.h,
             PasswordField(
               controller: newPasswordController,
@@ -168,7 +169,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               },
             ),
             18.h,
-            const FieldLabel('Confirm Password'),
+            const FieldLabel('စကားဝှက် အတည်ပြုရန်'),
             10.h,
             PasswordField(
               controller: confirmPasswordController,
@@ -185,15 +186,17 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const FieldLabel('Email Verification Code'),
+                const Expanded(child: FieldLabel('အီးမေးလ် အတည်ပြုကုဒ်')),
                 TextButton(
                   onPressed: _secondsLeft > 0 || auth.isOtpLoading.value
                       ? null
                       : _requestOtp,
                   child: Text(
-                    _secondsLeft > 0 ? 'Resend (${_secondsLeft}s)' : 'Get OTP',
-                    style: const TextStyle(
-                      color: AuthColors.brand,
+                    _secondsLeft > 0
+                        ? 'ပြန်ပို့ရန် (${toBurmeseDigits('$_secondsLeft')} စက္ကန့်)'
+                        : 'ကုဒ်ရယူရန်',
+                    style: TextStyle(
+                      color: scheme.primary,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -208,23 +211,23 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                 FilteringTextInputFormatter.digitsOnly,
                 LengthLimitingTextInputFormatter(6),
               ],
-              textStyle: const TextStyle(
+              textStyle: TextStyle(
                 fontSize: 18,
                 letterSpacing: 4,
-                color: Colors.black,
+                color: scheme.onSurface,
               ),
               labelText: 'အတည်ပြုကုဒ် (OTP)',
               hintText: 'ဂဏန်း ၆ လုံးပါ ကုဒ် ရိုက်ထည့်ပါ',
-              hintStyle: const TextStyle(
+              hintStyle: TextStyle(
                 fontSize: 16,
                 letterSpacing: 0,
-                color: AuthColors.hint,
+                color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w400,
               ),
-              fillColor: Colors.transparent,
-              borderColor: AuthColors.fieldBorder,
-              focusedBorderColor: AuthColors.fieldBorder,
-              borderRadius: 10,
+              fillColor: scheme.surface,
+              borderColor: scheme.outline,
+              focusedBorderColor: scheme.primary,
+              borderRadius: 12,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
                 vertical: 16,
@@ -232,9 +235,9 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
               showClearButton: false,
             ),
             12.h,
-            const Text(
-              'A 6-digit code will be sent to your registered email for security.',
-              style: TextStyle(fontSize: 13, color: Colors.black54),
+            Text(
+              'လုံခြုံရေးအတွက် ဂဏန်း ၆ လုံးပါ ကုဒ်ကို သင့်အီးမေးလ်သို့ ပေးပို့ပေးပါမည်။',
+              style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
             ),
             24.h,
           ],

@@ -1,4 +1,3 @@
-import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -42,32 +41,32 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
 
     if (email.isEmpty || otp.isEmpty) {
       Get.snackbar(
-        'Error',
-        'Missing email or OTP code. Please request OTP again.',
+        'အမှားအယွင်း',
+        'အီးမေးလ် သို့မဟုတ် အတည်ပြုကုဒ် မပြည့်စုံပါ။ ကုဒ်ပြန်တောင်းပေးပါ။',
       );
       return;
     }
 
     if (newPassword.isEmpty || confirmPassword.isEmpty) {
-      Get.snackbar('Required', 'Please fill in all fields');
+      Get.snackbar('လိုအပ်ချက်', 'စကားဝှက်အကွက်များကို အပြည့်အစုံ ဖြည့်ပါ။');
       return;
     }
 
     if (newPassword.length < 6) {
-      Get.snackbar('Invalid', 'Password must be at least 6 characters');
+      Get.snackbar('မမှန်ကန်ပါ', 'စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။');
       return;
     }
 
     if (!RegExp(r'^[\x21-\x7E]+$').hasMatch(newPassword)) {
       Get.snackbar(
-        'Invalid',
-        'Password must contain English characters and symbols only',
+        'မမှန်ကန်ပါ',
+        'စကားဝှက်သည် အင်္ဂလိပ်စာလုံးနှင့် သင်္ကေတများသာ ဖြစ်ရပါမည်။',
       );
       return;
     }
 
     if (newPassword != confirmPassword) {
-      Get.snackbar('Invalid', 'Passwords do not match');
+      Get.snackbar('မမှန်ကန်ပါ', 'စကားဝှက်နှစ်ခု တူညီမှု မရှိပါ။');
       return;
     }
 
@@ -96,15 +95,15 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
   Widget build(BuildContext context) {
     return Obx(
       () => PasswordPageWrapper(
-        title: 'Forgot Password',
-        buttonText: 'Save',
+        title: 'စကားဝှက် အသစ်သတ်မှတ်ရန်',
+        buttonText: 'သိမ်းဆည်းရန်',
         isLoading: auth.isLoading.value,
         onPressed: _save,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             28.h,
-            const FieldLabel('New Password'),
+            const FieldLabel('စကားဝှက်အသစ်'),
             10.h,
             PasswordField(
               controller: newPasswordController,
@@ -118,7 +117,7 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
               },
             ),
             18.h,
-            const FieldLabel('Confirm Password'),
+            const FieldLabel('စကားဝှက် အတည်ပြုရန်'),
             10.h,
             PasswordField(
               controller: confirmPasswordController,
@@ -156,20 +155,21 @@ class PasswordField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return CustomInputTextField(
       controller: controller,
-      textStyle: const TextStyle(fontSize: 16, color: Colors.black),
+      textStyle: TextStyle(fontSize: 16, color: scheme.onSurface),
       labelText: labelText,
       hintText: hintText,
-      hintStyle: const TextStyle(
+      hintStyle: TextStyle(
         fontSize: 16,
-        color: AuthColors.hint,
+        color: scheme.onSurfaceVariant,
         fontWeight: FontWeight.w400,
       ),
-      fillColor: Colors.transparent,
-      borderColor: AuthColors.fieldBorder,
-      focusedBorderColor: AuthColors.fieldBorder,
-      borderRadius: 10,
+      fillColor: scheme.surface,
+      borderColor: scheme.outline,
+      focusedBorderColor: scheme.primary,
+      borderRadius: 12,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       obscureText: !isVisible,
       showClearButton: false,
@@ -178,7 +178,7 @@ class PasswordField extends StatelessWidget {
         onPressed: onToggle,
         icon: Icon(
           isVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-          color: const Color(0xFF2E2419),
+          color: scheme.onSurfaceVariant,
         ),
       ),
     );
@@ -192,11 +192,12 @@ class PasswordUpdatedBottomSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 8),
-      decoration: const BoxDecoration(
-        color: Color(0xFFF7F7F7),
-        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
       ),
       child: SafeArea(
         top: false,
@@ -206,10 +207,10 @@ class PasswordUpdatedBottomSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 84,
-                height: 8,
+                width: 48,
+                height: 5,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFD9D9D9),
+                  color: scheme.outlineVariant,
                   borderRadius: BorderRadius.circular(999),
                 ),
               ),
@@ -224,17 +225,17 @@ class PasswordUpdatedBottomSheet extends StatelessWidget {
                 child: const Icon(Icons.check, color: Colors.white, size: 34),
               ),
               26.h,
-              const Text(
-                'Password updated !',
+              Text(
+                'စကားဝှက် ပြောင်းလဲပြီးပါပြီ။',
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.w700,
-                  color: Colors.black,
+                  color: scheme.onSurface,
                 ),
               ),
               24.h,
               PrimaryButton(
-                text: 'Go to Login',
+                text: 'ဝင်ရောက်ရန် စာမျက်နှာသို့',
                 isLoading: false,
                 onPressed: onGoToLogin,
               ),

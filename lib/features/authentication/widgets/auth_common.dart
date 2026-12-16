@@ -12,14 +12,22 @@ abstract final class AuthColors {
   static const Color required = Color(0xFFFF4D4F);
 }
 
-const _topDecoration = BoxDecoration(
-  gradient: RadialGradient(
-    center: Alignment(0, -1.2),
-    radius: 1.15,
-    colors: [AuthColors.glow, Color(0x66F2CC87), Color(0x00F2CC87)],
-    stops: [0.2, 0.75, 1.0],
-  ),
-);
+BoxDecoration authTopGlowDecoration(Brightness brightness) {
+  final dark = brightness == Brightness.dark;
+  final glow = dark ? const Color(0xFF6B3E15) : AuthColors.glow;
+  return BoxDecoration(
+    gradient: RadialGradient(
+      center: const Alignment(0, -1.2),
+      radius: 1.15,
+      colors: [
+        glow.withValues(alpha: dark ? 0.42 : 0.85),
+        glow.withValues(alpha: dark ? 0.16 : 0.35),
+        glow.withValues(alpha: 0),
+      ],
+      stops: const [0.2, 0.72, 1.0],
+    ),
+  );
+}
 
 class AuthPageScaffold extends StatelessWidget {
   const AuthPageScaffold({
@@ -33,15 +41,23 @@ class AuthPageScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     return Scaffold(
-      backgroundColor: AuthColors.background,
+      backgroundColor: theme.scaffoldBackgroundColor,
       body: Stack(
         children: [
-          const Positioned.fill(
-            child: DecoratedBox(decoration: _topDecoration),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: authTopGlowDecoration(theme.brightness),
+            ),
           ),
           SafeArea(
-            child: SingleChildScrollView(padding: padding, child: child),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 480),
+                child: SingleChildScrollView(padding: padding, child: child),
+              ),
+            ),
           ),
         ],
       ),
@@ -57,14 +73,15 @@ class AuthPageHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Row(
       children: [
         IconButton(
           tooltip: 'နောက်သို့',
           onPressed: onBack,
-          icon: const Icon(
+          icon: Icon(
             Icons.arrow_back_ios_new,
-            color: Colors.black,
+            color: scheme.onSurface,
             size: 22,
           ),
         ),
@@ -72,10 +89,9 @@ class AuthPageHeader extends StatelessWidget {
           child: Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 26,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
               fontWeight: FontWeight.w700,
-              color: Colors.black,
+              color: scheme.onSurface,
             ),
           ),
         ),
@@ -92,17 +108,18 @@ class AuthLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         AppLogo(size: size),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           'ဆွမ်းချိုင့်',
           style: TextStyle(
             fontSize: 18,
             fontWeight: FontWeight.w700,
-            color: AuthColors.brand,
+            color: scheme.primary,
             letterSpacing: 0.1,
           ),
         ),
@@ -118,12 +135,13 @@ class AuthSectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return Text(
       text,
-      style: const TextStyle(
+      style: Theme.of(context).textTheme.titleMedium?.copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w700,
-        color: Colors.black,
+        color: scheme.onSurface,
       ),
     );
   }
@@ -143,28 +161,29 @@ class AuthFieldLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return RichText(
       text: TextSpan(
         text: text,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.w500,
-          color: Colors.black,
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+          fontSize: 16,
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
         ),
         children: [
           if (required)
-            const TextSpan(
+            TextSpan(
               text: ' *',
               style: TextStyle(
-                color: AuthColors.required,
-                fontWeight: FontWeight.w500,
+                color: scheme.error,
+                fontWeight: FontWeight.w600,
               ),
             ),
           if (trailing != null)
             TextSpan(
               text: ' ($trailing)',
-              style: const TextStyle(
-                color: Color(0xFF8C8C8C),
+              style: TextStyle(
+                color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w400,
               ),
             ),

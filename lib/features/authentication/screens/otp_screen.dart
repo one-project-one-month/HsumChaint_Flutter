@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import 'package:hsum_chaint/core/navigation/app_routes.dart';
 import 'package:hsum_chaint/features/authentication/controllers/auth_controller.dart';
 import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
+import '../../mobile/common.dart';
 import '../../../presentation/widgets/primary_button.dart';
 import '../../../utils/extensions/extensions.dart';
 
@@ -25,9 +26,6 @@ class OtpVerificationScreen extends StatefulWidget {
 }
 
 class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
-  static const _textColor = Color(0xFF1F1A17);
-  static const _subtleTextColor = Color(0xFF3C342E);
-
   final List<TextEditingController> _controllers = List.generate(
     6,
     (_) => TextEditingController(),
@@ -138,54 +136,53 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
   }
 
   Widget _otpBox(int index) {
-    return Semantics(
-      label: 'ကုဒ် ${index + 1} / 6',
-      child: SizedBox(
-        width: 40,
-        height: 52,
-        child: KeyboardListener(
-          focusNode: FocusNode(skipTraversal: true),
-          onKeyEvent: (event) {
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.backspace) {
-              _onBackspace(index);
-            }
-          },
-          child: TextFormField(
-            controller: _controllers[index],
-            focusNode: _focusNodes[index],
-            keyboardType: TextInputType.number,
-            autofillHints: index == 0
-                ? const [AutofillHints.oneTimeCode]
-                : null,
-            textAlign: TextAlign.center,
-            maxLength: 1,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w600,
-              color: _textColor,
-            ),
-            decoration: InputDecoration(
-              counterText: '',
-              contentPadding: EdgeInsets.zero,
-              filled: true,
-              fillColor: Colors.transparent,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: AuthColors.fieldBorder,
-                  width: 1.2,
+    final scheme = Theme.of(context).colorScheme;
+    return Expanded(
+      child: Padding(
+        padding: EdgeInsets.only(right: index < 5 ? 8 : 0),
+        child: Semantics(
+          label: 'ကုဒ် ${index + 1} / 6',
+          child: SizedBox(
+            height: 54,
+            child: KeyboardListener(
+              focusNode: FocusNode(skipTraversal: true),
+              onKeyEvent: (event) {
+                if (event is KeyDownEvent &&
+                    event.logicalKey == LogicalKeyboardKey.backspace) {
+                  _onBackspace(index);
+                }
+              },
+              child: TextFormField(
+                controller: _controllers[index],
+                focusNode: _focusNodes[index],
+                keyboardType: TextInputType.number,
+                autofillHints: index == 0
+                    ? const [AutofillHints.oneTimeCode]
+                    : null,
+                textAlign: TextAlign.center,
+                maxLength: 1,
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
                 ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10),
-                borderSide: const BorderSide(
-                  color: AuthColors.fieldBorder,
-                  width: 1.6,
+                decoration: InputDecoration(
+                  counterText: '',
+                  contentPadding: EdgeInsets.zero,
+                  filled: true,
+                  fillColor: scheme.surface,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: scheme.outline, width: 1.2),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: scheme.primary, width: 1.8),
+                  ),
                 ),
+                onChanged: (value) => _onOtpChanged(value, index),
               ),
             ),
-            onChanged: (value) => _onOtpChanged(value, index),
           ),
         ),
       ),
@@ -194,6 +191,7 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
     return AuthPageScaffold(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -213,12 +211,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
           26.h,
 
-          const Text(
+          Text(
             'အတည်ပြုကုဒ် စစ်ဆေးခြင်း',
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w700,
-              color: _textColor,
+              color: scheme.onSurface,
             ),
           ).slideIn(
             delay: 80.ms,
@@ -229,12 +227,12 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
           20.h,
 
-          const Text(
+          Text(
             'ပေးပို့ထားသော အတည်ပြုကုဒ်ကို ရိုက်ထည့်ပါ',
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: _textColor,
+              color: scheme.onSurface,
               height: 1.35,
             ),
           ).fadeIn(delay: 120.ms, duration: 220.ms),
@@ -243,18 +241,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
           RichText(
             text: TextSpan(
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 height: 1.45,
-                color: _subtleTextColor,
+                color: scheme.onSurfaceVariant,
               ),
               children: [
-                const TextSpan(text: ''),
                 TextSpan(
                   text: widget.destination,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w500,
-                    color: _textColor,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
                   ),
                 ),
                 const TextSpan(
@@ -268,7 +265,6 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
           18.h,
 
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: List.generate(6, _otpBox),
           ).fadeIn(delay: 180.ms, duration: 220.ms),
 
@@ -286,17 +282,17 @@ class _OtpVerificationScreenState extends State<OtpVerificationScreen> {
 
           Column(
             children: [
-              const Text(
+              Text(
                 'အတည်ပြုကုဒ် မရရှိသေးပါသလား။',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 14, color: _subtleTextColor),
+                style: TextStyle(fontSize: 14, color: scheme.onSurfaceVariant),
               ),
               6.h,
               TextButton(
                 onPressed: _secondsLeft > 0 ? null : _resendOtp,
                 child: Text(
                   _secondsLeft > 0
-                      ? 'စက္ကန့် $_secondsLeft အတွင်း ပြန်ပို့မည်'
+                      ? 'စက္ကန့် ${toBurmeseDigits('$_secondsLeft')} အတွင်း ပြန်ပို့မည်'
                       : 'ကုဒ် အသစ်ပြန်ပို့မည်',
                   style: const TextStyle(
                     fontSize: 14,

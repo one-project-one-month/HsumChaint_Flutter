@@ -199,8 +199,8 @@ class AuthController extends GetxController {
 
     if (identifier.isEmpty || password.isEmpty) {
       DialogHelper.showErrorSnackbar(
-        title: 'Missing fields',
-        message: 'Email or phone number and password are required.',
+        title: 'အချက်အလက် မပြည့်စုံပါ',
+        message: 'အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ်နှင့် စကားဝှက် ဖြည့်စွက်ပေးပါ။',
       );
       return;
     }
@@ -215,14 +215,14 @@ class AuthController extends GetxController {
 
     if (failure != null) {
       DialogHelper.showErrorSnackbar(
-        title: 'Login Failed',
+        title: 'ဝင်ရောက်၍ မရပါ',
         message: failure.message,
       );
     } else if (user != null) {
       currentUser.value = user;
       DialogHelper.showSuccessSnackbar(
-        title: 'Success',
-        message: 'Welcome back, ${user.name}!',
+        title: 'အောင်မြင်ပါသည်',
+        message: 'ပြန်လည်ကြိုဆိုပါတယ်၊ ${user.name}',
       );
       clearControllers();
       // GoRouter redirects authenticated users away from auth routes.
@@ -253,8 +253,8 @@ class AuthController extends GetxController {
 
     if (failure != null || user == null) {
       DialogHelper.showErrorSnackbar(
-        title: 'Signup Failed',
-        message: failure?.message ?? 'Unable to create your account.',
+        title: 'အကောင့်ဖွင့်၍ မရပါ',
+        message: failure?.message ?? 'အကောင့်အသစ် ဖန်တီး၍ မရသေးပါ။',
       );
       return false;
     }
@@ -294,8 +294,8 @@ class AuthController extends GetxController {
 
     if (failure != null || user == null) {
       DialogHelper.showErrorSnackbar(
-        title: 'Signup Failed',
-        message: failure?.message ?? 'Unable to create your account.',
+        title: 'အကောင့်ဖွင့်၍ မရပါ',
+        message: failure?.message ?? 'အကောင့်အသစ် ဖန်တီး၍ မရသေးပါ။',
       );
       return false;
     }
@@ -413,8 +413,8 @@ class AuthController extends GetxController {
     final cleanEmail = email.trim().toLowerCase();
     if (cleanEmail.isEmpty || !cleanEmail.contains('@')) {
       DialogHelper.showErrorSnackbar(
-        title: 'Invalid Email',
-        message: 'Please enter a valid email address.',
+        title: 'အီးမေးလ် မမှန်ကန်ပါ',
+        message: 'မှန်ကန်သော အီးမေးလ်လိပ်စာ ရိုက်ထည့်ပေးပါ။',
       );
       return false;
     }
@@ -425,15 +425,15 @@ class AuthController extends GetxController {
 
     if (failure != null || !ok) {
       DialogHelper.showErrorSnackbar(
-        title: 'Request Failed',
-        message: failure?.message ?? 'Unable to send password reset code.',
+        title: 'ကုဒ် ပို့မရပါ',
+        message: failure?.message ?? 'စကားဝှက် ပြန်လည်သတ်မှတ်ရန် ကုဒ်ပေးပို့၍ မရသေးပါ။',
       );
       return false;
     }
 
     DialogHelper.showSuccessSnackbar(
-      title: 'Code Sent',
-      message: 'Password reset code has been sent to $cleanEmail.',
+      title: 'ကုဒ် ပို့ပြီးပါပြီ',
+      message: '$cleanEmail သို့ အတည်ပြုကုဒ် ပေးပို့ထားပြီး ဖြစ်ပါသည်။',
     );
     return true;
   }
@@ -445,8 +445,8 @@ class AuthController extends GetxController {
   }) async {
     if (newPassword.length < 6) {
       DialogHelper.showErrorSnackbar(
-        title: 'Invalid Password',
-        message: 'Password must be at least 6 characters.',
+        title: 'စကားဝှက် မမှန်ကန်ပါ',
+        message: 'စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။',
       );
       return false;
     }
@@ -461,15 +461,15 @@ class AuthController extends GetxController {
 
     if (failure != null || !ok) {
       DialogHelper.showErrorSnackbar(
-        title: 'Reset Failed',
-        message: failure?.message ?? 'Unable to reset password.',
+        title: 'ပြင်ဆင်၍ မရပါ',
+        message: failure?.message ?? 'စကားဝှက် ပြန်လည်သတ်မှတ်၍ မရသေးပါ။',
       );
       return false;
     }
 
     DialogHelper.showSuccessSnackbar(
-      title: 'Success',
-      message: 'Password reset successful. Please log in.',
+      title: 'အောင်မြင်ပါသည်',
+      message: 'စကားဝှက် ပြန်လည်သတ်မှတ်ပြီးပါပြီ။ ပြန်လည်ဝင်ရောက်ပေးပါ။',
     );
     clearControllers();
     return true;
@@ -482,15 +482,15 @@ class AuthController extends GetxController {
 
     if (failure != null || !ok) {
       DialogHelper.showErrorSnackbar(
-        title: 'Request Failed',
-        message: failure?.message ?? 'Unable to send verification code.',
+        title: 'ကုဒ် ပို့မရပါ',
+        message: failure?.message ?? 'အတည်ပြုကုဒ် ပေးပို့၍ မရသေးပါ။',
       );
       return false;
     }
 
     DialogHelper.showSuccessSnackbar(
-      title: 'OTP Sent',
-      message: 'Verification code has been sent to your email.',
+      title: 'ကုဒ် ပို့ပြီးပါပြီ',
+      message: 'သင့်အီးမေးလ်သို့ အတည်ပြုကုဒ် ပေးပို့ထားပြီး ဖြစ်ပါသည်။',
     );
     return true;
   }
@@ -502,8 +502,8 @@ class AuthController extends GetxController {
   }) async {
     if (newPassword.length < 6) {
       DialogHelper.showErrorSnackbar(
-        title: 'Invalid Password',
-        message: 'New password must be at least 6 characters.',
+        title: 'စကားဝှက် မမှန်ကန်ပါ',
+        message: 'စကားဝှက်အသစ်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။',
       );
       return false;
     }
@@ -518,15 +518,15 @@ class AuthController extends GetxController {
 
     if (failure != null || !ok) {
       DialogHelper.showErrorSnackbar(
-        title: 'Change Password Failed',
-        message: failure?.message ?? 'Unable to change password.',
+        title: 'စကားဝှက် ပြောင်း၍ မရပါ',
+        message: failure?.message ?? 'စကားဝှက် ပြောင်းလဲ၍ မရသေးပါ။',
       );
       return false;
     }
 
     DialogHelper.showSuccessSnackbar(
-      title: 'Success',
-      message: 'Password changed successfully. Please log in again.',
+      title: 'အောင်မြင်ပါသည်',
+      message: 'စကားဝှက် ပြောင်းလဲပြီးပါပြီ။ ပြန်လည်ဝင်ရောက်ပေးပါ။',
     );
     await _prefs?.remove(sessionKey);
     _apiService.clearSession();
