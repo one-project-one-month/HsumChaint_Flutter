@@ -43,6 +43,18 @@ const donationStatuses = [
   'ပယ်ဖျက်ပြီး',
 ];
 
+String donationStatusLabel(
+  int status, [
+  List<DonationStatusItem> statuses = const [],
+]) {
+  for (final item in statuses) {
+    if (item.id == status) return item.label;
+  }
+  return status >= 0 && status < donationStatuses.length
+      ? donationStatuses[status]
+      : '—';
+}
+
 class DonationStatusItem {
   final int id;
   final String name, label;
@@ -60,25 +72,40 @@ class DonationStatusItem {
   );
 }
 
-const spaceRoles = {
-  1: 'ကျောင်းထိုင်ဆရာတော်',
-  2: 'စီမံခန့်ခွဲသူ',
-  3: 'စာရင်းကိုင်/တာဝန်ခံ',
-  4: 'အဖွဲ့ဝင်',
-};
+class SpaceRoleItem {
+  final int id;
+  final String name;
+  final String? description;
+  const SpaceRoleItem({
+    required this.id,
+    required this.name,
+    this.description,
+  });
+  factory SpaceRoleItem.fromJson(Json json) => SpaceRoleItem(
+    id: json['id'] is int
+        ? json['id']
+        : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+    name: json['name']?.toString() ?? '',
+    description: json['description']?.toString(),
+  );
+}
 
 class Monastery {
   final int id;
   final String name, address, description;
   final int? roleId;
+  final String? roleName;
   final bool isOwner;
+  final Set<String> spacePermissions;
   const Monastery({
     required this.id,
     required this.name,
     this.address = '',
     this.description = '',
     this.roleId,
+    this.roleName,
     this.isOwner = false,
+    this.spacePermissions = const {},
   });
   factory Monastery.fromJson(Json json) => Monastery(
     id: json['id'],
@@ -86,12 +113,22 @@ class Monastery {
     address: json['address'] ?? '',
     description: json['description'] ?? '',
     roleId: json['currentUserRoleId'],
+    roleName: json['currentUserRoleName']?.toString(),
     isOwner: json['isOwner'] == true,
   );
+  Monastery copyWith({Set<String>? spacePermissions}) => Monastery(
+    id: id,
+    name: name,
+    address: address,
+    description: description,
+    roleId: roleId,
+    roleName: roleName,
+    isOwner: isOwner,
+    spacePermissions: spacePermissions ?? this.spacePermissions,
+  );
   bool get isMember => isOwner || roleId != null;
-  // Default space roles from backend seeds. Server rechecks every mutation.
-  bool get canManage => isOwner || roleId == 1 || roleId == 2;
-  bool get canOperate => canManage || roleId == 3;
+  bool hasSpacePermission(String permission) =>
+      spacePermissions.contains(permission);
 }
 
 class Donation {

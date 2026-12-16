@@ -83,7 +83,9 @@ class _DonationFormState extends State<DonationForm> {
   }
 
   bool get canManual =>
-      options.any((m) => m.id == monasteryId && m.canOperate) &&
+      options.any(
+        (m) => m.id == monasteryId && m.hasSpacePermission('Donation.Review'),
+      ) &&
       widget.user.can('Donation.Review');
   @override
   void initState() {

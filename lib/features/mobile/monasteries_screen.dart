@@ -134,9 +134,12 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
           _isLoadingMore = false;
         });
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e))),
+      );
     }
   }
 
@@ -327,7 +330,7 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           Text(
-                            'တာဝန်အဆင့်: ${invitation['spaceRoleName'] ?? spaceRoles[invitation['spaceRoleId']] ?? ''}',
+                            'တာဝန်အဆင့်: ${invitation['spaceRoleName'] ?? ''}',
                           ),
                           Text(
                             'ဖိတ်ကြားသူ: ${invitation['invitedByName'] ?? ''}',
@@ -453,7 +456,9 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  'အဖွဲ့ဝင် · ${spaceRoles[current.roleId] ?? 'Owner'}',
+                  (current.roleName ?? '').isNotEmpty
+                      ? 'အဖွဲ့ဝင် · ${current.roleName}'
+                      : 'အဖွဲ့ဝင်',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,
                   ),
@@ -564,6 +569,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
   late Monastery monastery = widget.monastery;
   final _scrollController = ScrollController();
   final List<Json> _members = [];
+  List<SpaceRoleItem> _roles = [];
   int? _nextCursor;
   bool _hasNextPage = true;
   bool _isLoadingInitial = true;
@@ -593,7 +599,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
   }
 
   Future<void> _loadInitial() async {
-    if (!monastery.canManage) {
+    if (!monastery.isMember) {
       setState(() {
         _members.clear();
         _hasNextPage = false;
@@ -608,6 +614,20 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
       _error = null;
     });
     try {
+      final perms = await widget.repo.spacePermissions(monastery.id);
+      final roles = await widget.repo.spaceRoles(monastery.id);
+      if (!mounted) return;
+      monastery = monastery.copyWith(spacePermissions: perms.toSet());
+      _roles = roles;
+      if (!monastery.hasSpacePermission('Space.ViewMembers')) {
+        setState(() {
+          _members.clear();
+          _hasNextPage = false;
+          _nextCursor = null;
+          _isLoadingInitial = false;
+        });
+        return;
+      }
       final result = await widget.repo.membersFeed(monastery.id, pageSize: 15);
       if (!mounted) return;
       setState(() {
@@ -628,7 +648,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
   }
 
   Future<void> _loadMore() async {
-    if (!monastery.canManage ||
+    if (!monastery.hasSpacePermission('Space.ViewMembers') ||
         _isLoadingMore ||
         !_hasNextPage ||
         _nextCursor == null) {
@@ -648,9 +668,12 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
         _hasNextPage = result.hasNextPage;
         _isLoadingMore = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e))),
+      );
     }
   }
 
@@ -710,24 +733,31 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                         ),
                       ),
                     ),
-                  if (monastery.canManage) ...[
+                  if (monastery.hasSpacePermission('Space.Update') ||
+                      monastery.hasSpacePermission('Space.InviteMember') ||
+                      monastery.hasSpacePermission('Space.Delete')) ...[
                     const SizedBox(height: 16),
                     Wrap(
                       spacing: 10,
                       runSpacing: 8,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        OutlinedButton.icon(
-                          onPressed: busy ? null : _edit,
-                          icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: const Text('ပြင်ဆင်ရန်'),
-                        ),
-                        FilledButton.icon(
-                          onPressed: busy ? null : _invite,
-                          icon: const Icon(Icons.person_add_outlined, size: 18),
-                          label: const Text('အဖွဲ့ဝင်ဖိတ်ရန်'),
-                        ),
-                        if (monastery.isOwner)
+                        if (monastery.hasSpacePermission('Space.Update'))
+                          OutlinedButton.icon(
+                            onPressed: busy ? null : _edit,
+                            icon: const Icon(Icons.edit_outlined, size: 18),
+                            label: const Text('ပြင်ဆင်ရန်'),
+                          ),
+                        if (monastery.hasSpacePermission('Space.InviteMember'))
+                          FilledButton.icon(
+                            onPressed: busy ? null : _invite,
+                            icon: const Icon(
+                              Icons.person_add_outlined,
+                              size: 18,
+                            ),
+                            label: const Text('အဖွဲ့ဝင်ဖိတ်ရန်'),
+                          ),
+                        if (monastery.hasSpacePermission('Space.Delete'))
                           TextButton.icon(
                             onPressed: busy ? null : _delete,
                             style: TextButton.styleFrom(
@@ -806,12 +836,12 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                 ),
                 EmptyStateView(
                   icon: Icons.group_outlined,
-                  title: monastery.canManage
+                  title: monastery.hasSpacePermission('Space.ViewMembers')
                       ? 'အဖွဲ့ဝင် မရှိသေးပါ'
                       : 'အဖွဲ့ဝင်စာရင်း ကြည့်ရှုခွင့် မရှိပါ',
-                  description: monastery.canManage
+                  description: monastery.hasSpacePermission('Space.ViewMembers')
                       ? 'ကျောင်းတိုက်အတွက် အဖွဲ့ဝင်သစ်များ ဖိတ်ခေါ်နိုင်ပါသည်။'
-                      : 'ကျောင်းတိုက်စီမံခန့်ခွဲခွင့်ရှိမှသာ အဖွဲ့ဝင်စာရင်းကို ကြည့်ရှုနိုင်ပါသည်။',
+                      : 'အဖွဲ့ဝင်စာရင်း ကြည့်ရှုခွင့်ရှိမှသာ ကြည့်ရှုနိုင်ပါသည်။',
                 ),
               ],
             )
@@ -838,10 +868,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                 final member = _members[index - 1];
                 final isOwner =
                     member['isOwner'] == true || member['spaceRoleId'] == 1;
-                final roleLabel =
-                    spaceRoles[member['spaceRoleId']] ??
-                    member['spaceRoleName']?.toString() ??
-                    '';
+                final roleLabel = member['spaceRoleName']?.toString() ?? '';
                 return Card(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
@@ -928,21 +955,33 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                             ],
                           ),
                         ),
-                        if (monastery.canManage && !isOwner)
+                        if (!isOwner &&
+                            (monastery.hasSpacePermission(
+                                  'Space.UpdateMemberRole',
+                                ) ||
+                                monastery.hasSpacePermission(
+                                  'Space.RemoveMember',
+                                )))
                           PopupMenuButton<String>(
                             enabled: !busy,
                             tooltip: 'လုပ်ဆောင်ချက်များ',
                             onSelected: (action) =>
                                 _memberAction(member, action),
-                            itemBuilder: (_) => const [
-                              PopupMenuItem(
-                                value: 'role',
-                                child: Text('တာဝန်အဆင့် ပြောင်းလဲရန်'),
-                              ),
-                              PopupMenuItem(
-                                value: 'remove',
-                                child: Text('အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်'),
-                              ),
+                            itemBuilder: (_) => [
+                              if (monastery.hasSpacePermission(
+                                'Space.UpdateMemberRole',
+                              ))
+                                const PopupMenuItem(
+                                  value: 'role',
+                                  child: Text('တာဝန်အဆင့် ပြောင်းလဲရန်'),
+                                ),
+                              if (monastery.hasSpacePermission(
+                                'Space.RemoveMember',
+                              ))
+                                const PopupMenuItem(
+                                  value: 'remove',
+                                  child: Text('အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်'),
+                                ),
                             ],
                           ),
                       ],
@@ -1017,7 +1056,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
     final body = await showAppBottomSheet<Json>(
       context: context,
       title: 'အဖွဲ့ဝင်ဖိတ်ရန်',
-      builder: (_) => const _InviteSheet(),
+      builder: (_) => _InviteSheet(roles: _roles),
     );
     if (body == null || !mounted) return;
     await _mutate(() async {
@@ -1048,17 +1087,19 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
         builder: (sheetContext) => Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            for (final entry in spaceRoles.entries.where((e) => e.key != 1))
+            for (final r in _roles.where(
+              (r) => r.name.toLowerCase() != 'owner',
+            ))
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(entry.value),
-                trailing: member['spaceRoleId'] == entry.key
+                title: Text(r.name),
+                trailing: member['spaceRoleId'] == r.id
                     ? Icon(
                         Icons.check,
                         color: Theme.of(sheetContext).colorScheme.primary,
                       )
                     : null,
-                onTap: () => Navigator.pop(sheetContext, entry.key),
+                onTap: () => Navigator.pop(sheetContext, r.id),
               ),
           ],
         ),
@@ -1173,15 +1214,19 @@ class _FieldsSheetState extends State<_FieldsSheet> {
 }
 
 class _InviteSheet extends StatefulWidget {
-  const _InviteSheet();
+  final List<SpaceRoleItem> roles;
+  const _InviteSheet({required this.roles});
   @override
   State<_InviteSheet> createState() => _InviteSheetState();
 }
 
 class _InviteSheetState extends State<_InviteSheet> {
   final phone = TextEditingController();
-  int role = 4;
+  late int? role = assignableRoles.isEmpty ? null : assignableRoles.first.id;
   final form = GlobalKey<FormState>();
+
+  List<SpaceRoleItem> get assignableRoles =>
+      widget.roles.where((r) => r.name.toLowerCase() != 'owner').toList();
   @override
   void dispose() {
     phone.dispose();
@@ -1208,10 +1253,11 @@ class _InviteSheetState extends State<_InviteSheet> {
           isExpanded: true,
           decoration: const InputDecoration(labelText: 'တာဝန်အဆင့်'),
           items: [
-            for (final entry in spaceRoles.entries.where((e) => e.key != 1))
-              DropdownMenuItem(value: entry.key, child: Text(entry.value)),
+            for (final r in assignableRoles)
+              DropdownMenuItem(value: r.id, child: Text(r.name)),
           ],
-          onChanged: (v) => setState(() => role = v!),
+          validator: (v) => v == null ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။' : null,
+          onChanged: (v) => setState(() => role = v),
         ),
         const SizedBox(height: 24),
         Row(

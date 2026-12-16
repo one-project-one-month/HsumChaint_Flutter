@@ -47,6 +47,21 @@ class MobileRepository {
     );
   }
 
+  Future<List<String>> spacePermissions(int monasteryId) async {
+    final res = await call('GET', '/api/v1/monasteries/$monasteryId/permissions');
+    final list = res['data'] as List? ?? [];
+    return list
+        .map((e) => Json.from(e)['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
+  }
+
+  Future<List<SpaceRoleItem>> spaceRoles(int monasteryId) async {
+    final res = await call('GET', '/api/v1/monasteries/$monasteryId/roles');
+    final list = res['data'] as List? ?? [];
+    return list.map((e) => SpaceRoleItem.fromJson(Json.from(e))).toList();
+  }
+
   Future<List<Monastery>> allMine() async {
     final items = <Monastery>[];
     int? cursor;
@@ -57,9 +72,19 @@ class MobileRepository {
         pageSize: 50,
       );
       items.addAll(result.items);
-      if (!result.hasNextPage || result.nextCursor == null) return items;
+      if (!result.hasNextPage || result.nextCursor == null) break;
       cursor = result.nextCursor;
     }
+    return Future.wait(
+      items.map((m) async {
+        try {
+          final perms = await spacePermissions(m.id);
+          return m.copyWith(spacePermissions: perms.toSet());
+        } catch (_) {
+          return m;
+        }
+      }),
+    );
   }
 
   Future<CursorPageData<Json>> membersFeed(

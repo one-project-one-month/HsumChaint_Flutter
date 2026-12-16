@@ -11,12 +11,14 @@ class DonationsScreen extends StatefulWidget {
   final MobileRepository repo;
   final UserModel user;
   final List<Monastery> mine;
+  final List<DonationStatusItem> statuses;
   final VoidCallback onChanged;
   const DonationsScreen({
     super.key,
     required this.repo,
     required this.user,
     required this.mine,
+    this.statuses = const [],
     required this.onChanged,
   });
   @override
@@ -104,9 +106,12 @@ class _DonationsScreenState extends State<DonationsScreen> {
         _hasNextPage = result.hasNextPage;
         _isLoadingMore = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e))),
+      );
     }
   }
 
@@ -135,6 +140,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
       monasteries: widget.mine,
       monasteryId: monasteryId,
       status: status,
+      statuses: widget.statuses,
       scopeLabel: 'အားလုံး',
     );
     if (result == null || !mounted) return;
@@ -197,7 +203,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
                     ),
                 if (status != null)
                   RemovableFilterChip(
-                    label: donationStatuses[status!],
+                    label: donationStatusLabel(status!, widget.statuses),
                     onDeleted: () {
                       setState(() => status = null);
                       _loadInitial();
@@ -283,6 +289,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
                   repo: widget.repo,
                   user: widget.user,
                   mine: widget.mine,
+                  statuses: widget.statuses,
                   onChanged: _reload,
                 );
               },
@@ -296,6 +303,7 @@ class DonationCard extends StatefulWidget {
   final MobileRepository repo;
   final UserModel user;
   final List<Monastery> mine;
+  final List<DonationStatusItem> statuses;
   final VoidCallback onChanged;
   const DonationCard({
     super.key,
@@ -303,6 +311,7 @@ class DonationCard extends StatefulWidget {
     required this.repo,
     required this.user,
     required this.mine,
+    this.statuses = const [],
     required this.onChanged,
   });
   @override
@@ -316,30 +325,34 @@ class _DonationCardState extends State<DonationCard> {
     final d = widget.donation;
     final matches = widget.mine.where((m) => m.id == d.monasteryId);
     final monastery = matches.isEmpty ? null : matches.first;
-    final operate = monastery?.canOperate == true;
+    final canReview = monastery?.hasSpacePermission('Donation.Review') == true;
+    final canSchedule =
+        monastery?.hasSpacePermission('Donation.Schedule') == true;
+    final canCancel = monastery?.hasSpacePermission('Donation.Cancel') == true;
+    final canDelete = monastery?.hasSpacePermission('Donation.Delete') == true;
     final actions = <String, String>{
       'detail': 'အသေးစိတ်',
-      if (operate &&
+      if ((canReview || canSchedule) &&
           (widget.user.can('Donation.Review') ||
               widget.user.can('Donation.Schedule')) &&
           d.status != 3)
         'status': 'အခြေအနေ ပြောင်းရန်',
-      if (operate && widget.user.can('Donation.Review') && d.isActive)
+      if (canReview && widget.user.can('Donation.Review') && d.isActive)
         'review': 'လက်ခံ / ငြင်းပယ်',
-      if (operate && widget.user.can('Donation.Schedule') && d.isActive)
+      if (canSchedule && widget.user.can('Donation.Schedule') && d.isActive)
         'schedule': 'အချိန်သတ်မှတ်ရန်',
-      if (operate && widget.user.can('Donation.Schedule') && d.isActive)
+      if (canSchedule && widget.user.can('Donation.Schedule') && d.isActive)
         'complete': 'ကပ်လှူပြီးစီး',
-      if ((operate || d.donorId?.toString() == widget.user.id) &&
+      if ((canCancel || d.donorId?.toString() == widget.user.id) &&
           widget.user.can('Donation.Cancel') &&
           d.isActive)
         'cancel': 'ပယ်ဖျက်ရန်',
-      if (operate && widget.user.can('Donation.Delete') && d.status != 3)
+      if (canDelete && widget.user.can('Donation.Delete') && d.status != 3)
         'delete': 'ဖျက်ရန်',
     };
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final statusLabel = d.statusLabel;
+    final statusLabel = donationStatusLabel(d.status, widget.statuses);
     final muted = theme.textTheme.bodySmall?.copyWith(
       color: scheme.onSurfaceVariant,
     );
@@ -615,7 +628,10 @@ class _DonationCardState extends State<DonationCard> {
       body = await showAppBottomSheet<Json>(
         context: context,
         title: 'အလှူမှတ်တမ်း အခြေအနေ ပြောင်းရန်',
-        builder: (_) => _UpdateStatusSheet(currentStatus: d.status),
+        builder: (_) => _UpdateStatusSheet(
+          currentStatus: d.status,
+          statuses: widget.statuses,
+        ),
       );
       if (body == null || !mounted) return;
     } else if (action == 'review') {
@@ -725,7 +741,11 @@ class _ReviewSheetState extends State<_ReviewSheet> {
 
 class _UpdateStatusSheet extends StatefulWidget {
   final int currentStatus;
-  const _UpdateStatusSheet({required this.currentStatus});
+  final List<DonationStatusItem> statuses;
+  const _UpdateStatusSheet({
+    required this.currentStatus,
+    this.statuses = const [],
+  });
 
   @override
   State<_UpdateStatusSheet> createState() => _UpdateStatusSheetState();
@@ -757,11 +777,18 @@ class _UpdateStatusSheetState extends State<_UpdateStatusSheet> {
         decoration: const InputDecoration(labelText: 'အခြေအနေ အသစ်'),
         initialValue: selectedStatus,
         items: [
-          for (var i = 0; i < donationStatuses.length; i++)
-            DropdownMenuItem(
-              value: i,
-              child: Text(donationStatuses[i], overflow: TextOverflow.ellipsis),
-            ),
+          if (widget.statuses.isNotEmpty)
+            for (final item in widget.statuses)
+              DropdownMenuItem(
+                value: item.id,
+                child: Text(item.label, overflow: TextOverflow.ellipsis),
+              )
+          else
+            for (var i = 0; i < donationStatuses.length; i++)
+              DropdownMenuItem(
+                value: i,
+                child: Text(donationStatuses[i], overflow: TextOverflow.ellipsis),
+              ),
         ],
         onChanged: (val) {
           if (val != null) setState(() => selectedStatus = val);
