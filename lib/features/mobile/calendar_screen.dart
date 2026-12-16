@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/mobile_repository.dart';
@@ -390,20 +389,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     });
   }
 
-  Future<void> _donate() async {
-    if (widget.mine.isEmpty) {
-      context.go('/monasteries');
-      return;
-    }
-    final changed = await showDonationForm(
-      context,
-      widget.repo,
-      widget.user,
-      widget.mine,
-    );
-    if (changed && mounted) _reload();
-  }
-
   @override
   Widget build(BuildContext context) => LoadView(
     future: _future,
@@ -509,78 +494,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.all(wide ? 32 : 16),
             children: [
-              LayoutBuilder(
-                builder: (context, headerConstraints) {
-                  final enlarged =
-                      headerConstraints.maxWidth < 310 ||
-                      MediaQuery.textScalerOf(context).scale(14) > 20;
-                  final titleBlock = Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: enlarged ? 2 : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'နေ့ရက်အလိုက် ဆွမ်းအလှူများ',
-                        maxLines: enlarged ? 2 : 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  );
-                  final actionBtn = widget.user.can('Donation.Create')
-                      ? TactileFeedbackWrapper(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                            ),
-                            onPressed: _donate,
-                            icon: const Icon(Icons.add, size: 18),
-                            label: Text(
-                              widget.user.isMonk
-                                  ? 'ဆွမ်းစာရင်းအသစ်'
-                                  : 'လှူဒါန်းရန်',
-                            ),
-                          ),
-                        )
-                      : null;
-                  if (enlarged) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        titleBlock,
-                        if (actionBtn != null) ...[
-                          const SizedBox(height: 10),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: actionBtn,
-                          ),
-                        ],
-                      ],
-                    );
-                  }
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Expanded(child: titleBlock),
-                      if (actionBtn != null) ...[
-                        const SizedBox(width: 12),
-                        actionBtn,
-                      ],
-                    ],
-                  );
-                },
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'နေ့ရက်အလိုက် ဆွမ်းအလှူများ',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
               ),
               if (widget.mine.isNotEmpty) ...[
                 const SizedBox(height: 14),
@@ -1152,7 +1086,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 final width = constraints.maxWidth / 7;
                 final cellHeight =
                     MediaQuery.textScalerOf(context).scale(16) + 34;
-                const weekdays = ['နွေ', 'လာ', 'ဂါ', 'ဟူး', 'တေး', 'ကြာ', 'နေ'];
+                const weekdays = [
+                  'Sun',
+                  'Mon',
+                  'Tue',
+                  'Wed',
+                  'Thu',
+                  'Fri',
+                  'Sat',
+                ];
                 return Column(
                   children: [
                     Row(
@@ -1161,14 +1103,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           Expanded(
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: Text(
-                                weekdays[idx],
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                  color: (idx == 0 || idx == 6)
-                                      ? scheme.primary
-                                      : scheme.onSurfaceVariant,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  weekdays[idx],
+                                  textAlign: TextAlign.center,
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                    color: (idx == 0 || idx == 6)
+                                        ? scheme.primary
+                                        : scheme.onSurfaceVariant,
+                                  ),
                                 ),
                               ),
                             ),
