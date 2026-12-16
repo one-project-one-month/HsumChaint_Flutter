@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/repositories/mobile_repository.dart';
 import 'common.dart';
@@ -246,24 +247,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       subtitle: Text(
                         dateLabel(DateTime.tryParse(n['createdAt'] ?? '')),
                       ),
-                      onTap: busy || n['isRead'] == true
+                      onTap: busy
                           ? null
                           : () async {
-                              setState(() => busy = true);
-                              final ok = await runAction(
-                                context,
-                                () => widget.repo.notification(
-                                  n['id'],
-                                  widget.userId,
-                                ),
-                              );
+                              final router = GoRouter.of(context);
+                              if (n['isRead'] != true) {
+                                setState(() => busy = true);
+                                final ok = await runAction(
+                                  context,
+                                  () => widget.repo.notification(
+                                    n['id'],
+                                    widget.userId,
+                                  ),
+                                );
+                                if (!mounted) return;
+                                setState(() => busy = false);
+                                if (ok) {
+                                  setState(() {
+                                    n['isRead'] = true;
+                                  });
+                                  widget.onChanged();
+                                }
+                              }
                               if (!mounted) return;
-                              setState(() => busy = false);
-                              if (ok) {
-                                setState(() {
-                                  n['isRead'] = true;
-                                });
-                                widget.onChanged();
+                              final type = '${n['type'] ?? ''}'.toLowerCase();
+                              final msg = '${n['message'] ?? ''}'.toLowerCase();
+                              if (n['monasterySpaceId'] != null ||
+                                  n['invitationId'] != null ||
+                                  type.contains('monastery') ||
+                                  type.contains('invitation') ||
+                                  msg.contains('ကျောင်းတိုက်') ||
+                                  msg.contains('ဖိတ်ကြား')) {
+                                router.go('/monasteries');
+                              } else {
+                                router.go('/donations');
                               }
                             },
                     ),
