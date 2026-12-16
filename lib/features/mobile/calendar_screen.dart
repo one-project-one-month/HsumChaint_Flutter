@@ -130,11 +130,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    selectedDay == null
-                        ? 'လှူဒါန်းမှုစာရင်း'
-                        : DateFormat('d MMMM', 'my').format(
-                            DateTime(month.year, month.month, selectedDay!),
-                          ),
+                    switch (selectedDay) {
+                      final day? => DateFormat(
+                        'd MMMM',
+                        'my',
+                      ).format(DateTime(month.year, month.month, day)),
+                      null => 'လှူဒါန်းမှုစာရင်း',
+                    },
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -275,9 +277,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           _fetch();
                         }),
                       ),
-                  if (status != null)
+                  if (status case final activeStatus?)
                     RemovableFilterChip(
-                      label: donationStatusLabel(status!, widget.statuses),
+                      label: donationStatusLabel(activeStatus, widget.statuses),
                       onDeleted: () => setState(() {
                         status = null;
                         _fetch();

@@ -169,21 +169,25 @@ class AppTheme {
 }
 
 extension on TextTheme {
-  TextTheme map(TextStyle Function(TextStyle) transform) => copyWith(
-    displayLarge: transform(displayLarge!),
-    displayMedium: transform(displayMedium!),
-    displaySmall: transform(displaySmall!),
-    headlineLarge: transform(headlineLarge!),
-    headlineMedium: transform(headlineMedium!),
-    headlineSmall: transform(headlineSmall!),
-    titleLarge: transform(titleLarge!),
-    titleMedium: transform(titleMedium!),
-    titleSmall: transform(titleSmall!),
-    bodyLarge: transform(bodyLarge!),
-    bodyMedium: transform(bodyMedium!),
-    bodySmall: transform(bodySmall!),
-    labelLarge: transform(labelLarge!),
-    labelMedium: transform(labelMedium!),
-    labelSmall: transform(labelSmall!),
-  );
+  TextTheme map(TextStyle Function(TextStyle) transform) {
+    TextStyle? apply(TextStyle? style) =>
+        style == null ? null : transform(style);
+    return copyWith(
+      displayLarge: apply(displayLarge),
+      displayMedium: apply(displayMedium),
+      displaySmall: apply(displaySmall),
+      headlineLarge: apply(headlineLarge),
+      headlineMedium: apply(headlineMedium),
+      headlineSmall: apply(headlineSmall),
+      titleLarge: apply(titleLarge),
+      titleMedium: apply(titleMedium),
+      titleSmall: apply(titleSmall),
+      bodyLarge: apply(bodyLarge),
+      bodyMedium: apply(bodyMedium),
+      bodySmall: apply(bodySmall),
+      labelLarge: apply(labelLarge),
+      labelMedium: apply(labelMedium),
+      labelSmall: apply(labelSmall),
+    );
+  }
 }

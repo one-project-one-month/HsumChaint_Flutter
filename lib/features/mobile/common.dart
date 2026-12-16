@@ -198,10 +198,10 @@ class EmptyStateView extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                if (description != null && description!.isNotEmpty) ...[
+                if (description case final desc? when desc.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    description!,
+                    desc,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -209,12 +209,12 @@ class EmptyStateView extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (actionLabel != null && onAction != null) ...[
+                if (actionLabel case final label? when onAction != null) ...[
                   const SizedBox(height: 20),
                   FilledButton.icon(
                     onPressed: onAction,
                     icon: const Icon(Icons.add, size: 18),
-                    label: Text(actionLabel!),
+                    label: Text(label),
                   ),
                 ],
               ],
@@ -285,7 +285,7 @@ class LoadView<T> extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    friendlyError(snapshot.error!),
+                    friendlyError(snapshot.error ?? 'Unknown error'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -554,21 +554,23 @@ class PageHeading extends StatelessWidget {
           ),
         ],
       );
-      if (action == null) return copy;
-      if (constraints.maxWidth < 560) {
-        return Column(
+      if (action case final actionWidget?) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [copy, const SizedBox(height: 16), actionWidget],
+          );
+        }
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [copy, const SizedBox(height: 16), action!],
+          children: [
+            Expanded(child: copy),
+            const SizedBox(width: 20),
+            actionWidget,
+          ],
         );
       }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: copy),
-          const SizedBox(width: 20),
-          action!,
-        ],
-      );
+      return copy;
     },
   );
 }
@@ -693,10 +695,7 @@ Future<(int?, int?)?> showDonationFilters(
                   for (final item in statuses)
                     DropdownMenuItem(
                       value: item.id,
-                      child: Text(
-                        item.label,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                      child: Text(item.label, overflow: TextOverflow.ellipsis),
                     )
                 else
                   for (var i = 0; i < donationStatuses.length; i++)

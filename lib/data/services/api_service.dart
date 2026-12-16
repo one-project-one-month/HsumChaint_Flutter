@@ -87,10 +87,10 @@ class ApiService extends GetxService {
         throw const ApiFailure('Session expired');
       }
       final data = envelope['data'] as Map<String, dynamic>;
-      if (version != _sessionVersion) {
+      if (version != _sessionVersion || userId == null) {
         throw const ApiFailure('Session changed.');
       }
-      setSession(data['accessToken'], data['refreshToken'], userId!);
+      setSession(data['accessToken'], data['refreshToken'], userId);
       onTokenRefreshed?.call(data['accessToken'], data['refreshToken']);
     } catch (_) {
       if (version == _sessionVersion) {
