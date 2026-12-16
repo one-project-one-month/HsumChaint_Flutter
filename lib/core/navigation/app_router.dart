@@ -83,18 +83,27 @@ class AppRouter {
         name: AppRoutes.homeName,
         redirect: (_, state) => '/calendar',
       ),
-      for (final tab in [
-        'calendar',
-        'donations',
-        'monasteries',
-        'notifications',
-        'profile',
-      ])
-        GoRoute(
-          path: '/$tab',
-          builder: (_, state) =>
-              HomeScreen(key: const ValueKey('mobile-shell'), tab: tab),
-        ),
+      ShellRoute(
+        builder: (_, state, child) {
+          final loc = state.matchedLocation;
+          final tab = loc.startsWith('/') ? loc.substring(1) : loc;
+          return HomeScreen(key: const ValueKey('mobile-shell'), tab: tab);
+        },
+        routes: [
+          for (final tab in [
+            'calendar',
+            'donations',
+            'monasteries',
+            'notifications',
+            'profile',
+          ])
+            GoRoute(
+              path: '/$tab',
+              pageBuilder: (_, state) =>
+                  const NoTransitionPage(child: SizedBox.shrink()),
+            ),
+        ],
+      ),
     ],
   );
   void dispose() {

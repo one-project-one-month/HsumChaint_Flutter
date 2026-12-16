@@ -25,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final auth = Get.find<AuthController>();
   late final repo = MobileRepository(Get.find<ApiService>());
   late Future<List<Monastery>> _mine;
+  List<DonationStatusItem> _statuses = const [];
   int _unread = 0;
   static const tabs = [
     'calendar',
@@ -37,13 +38,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _mine = repo.allMine();
+    _loadStatuses();
     _loadUnread();
   }
 
-  @override
-  void didUpdateWidget(HomeScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.tab != widget.tab) _loadUnread();
+  Future<void> _loadStatuses() async {
+    final items = await repo.fetchStatuses();
+    if (mounted) setState(() => _statuses = items);
   }
 
   Future<void> _loadUnread() async {
@@ -71,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _refresh() {
     setState(() => _mine = repo.allMine());
+    _loadStatuses();
     _loadUnread();
   }
 
@@ -104,6 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
           repo: repo,
           user: user,
           mine: mine,
+          statuses: _statuses,
           onChanged: _loadUnread,
         ),
         'monasteries' => MonasteriesScreen(
@@ -122,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
           repo: repo,
           user: user,
           mine: mine,
+          statuses: _statuses,
           onChanged: _loadUnread,
         ),
       },

@@ -621,6 +621,7 @@ Future<(int?, int?)?> showDonationFilters(
   required List<Monastery> monasteries,
   required int? monasteryId,
   required int? status,
+  List<DonationStatusItem> statuses = const [],
   String scopeLabel = 'မိမိ၏ လှူဒါန်းမှုများ',
 }) {
   var draftMonastery = monasteryId, draftStatus = status;
@@ -688,14 +689,24 @@ Future<(int?, int?)?> showDonationFilters(
               decoration: const InputDecoration(labelText: 'အခြေအနေ'),
               items: [
                 const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
-                for (var i = 0; i < donationStatuses.length; i++)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(
-                      donationStatuses[i],
-                      overflow: TextOverflow.ellipsis,
+                if (statuses.isNotEmpty)
+                  for (final item in statuses)
+                    DropdownMenuItem(
+                      value: item.id,
+                      child: Text(
+                        item.label,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    )
+                else
+                  for (var i = 0; i < donationStatuses.length; i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(
+                        donationStatuses[i],
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
               ],
               onChanged: (value) =>
                   update(() => draftStatus = value == -1 ? null : value),

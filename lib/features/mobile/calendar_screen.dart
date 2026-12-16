@@ -12,12 +12,14 @@ class CalendarScreen extends StatefulWidget {
   final MobileRepository repo;
   final UserModel user;
   final List<Monastery> mine;
+  final List<DonationStatusItem> statuses;
   final VoidCallback onChanged;
   const CalendarScreen({
     super.key,
     required this.repo,
     required this.user,
     required this.mine,
+    this.statuses = const [],
     required this.onChanged,
   });
   @override
@@ -66,6 +68,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       monasteries: widget.mine,
       monasteryId: monasteryId,
       status: status,
+      statuses: widget.statuses,
     );
     if (result == null || !mounted) return;
     setState(() {
@@ -274,7 +277,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ),
                   if (status != null)
                     RemovableFilterChip(
-                      label: donationStatuses[status!],
+                      label: donationStatusLabel(status!, widget.statuses),
                       onDeleted: () => setState(() {
                         status = null;
                         _fetch();
