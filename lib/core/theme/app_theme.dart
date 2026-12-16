@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
-  static const primary = Color(0xFFB45A09);
+  static const primary = Color(0xFFA14F06);
   static const primaryContainer = Color(0xFFFEF3C7);
   static const onPrimaryContainer = Color(0xFF78350F);
   static const secondary = Color(0xFFD97706);
@@ -12,8 +12,8 @@ abstract final class AppColors {
   static const borderLight = Color(0xFFEFE6DC);
   static const borderDark = Color(0xFF3D332A);
   static const textPrimaryLight = Color(0xFF1C1917);
-  // Slightly deeper than the reference to meet AA on linen and white.
-  static const textSecondaryLight = Color(0xFF706862);
+  // Meets WCAG 2.2 AA (>= 4.5:1) on linen (#FBF9F5) and white.
+  static const textSecondaryLight = Color(0xFF5C544E);
   static const textPrimaryDark = Color(0xFFF5F5F4);
   static const textSecondaryDark = Color(0xFFA8A29E);
 }
@@ -100,7 +100,7 @@ class AppTheme {
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: border),
+          borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -109,7 +109,7 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 52),
+          minimumSize: const Size(48, 48),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
           ),
@@ -119,7 +119,7 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
-          minimumSize: const Size(48, 52),
+          minimumSize: const Size(48, 48),
           elevation: 0,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(12),
@@ -127,10 +127,20 @@ class AppTheme {
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
       ),
       textButtonTheme: TextButtonThemeData(
-        style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+        style: TextButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
       ),
       iconButtonTheme: IconButtonThemeData(
         style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -159,21 +169,25 @@ class AppTheme {
 }
 
 extension on TextTheme {
-  TextTheme map(TextStyle Function(TextStyle) transform) => copyWith(
-    displayLarge: transform(displayLarge!),
-    displayMedium: transform(displayMedium!),
-    displaySmall: transform(displaySmall!),
-    headlineLarge: transform(headlineLarge!),
-    headlineMedium: transform(headlineMedium!),
-    headlineSmall: transform(headlineSmall!),
-    titleLarge: transform(titleLarge!),
-    titleMedium: transform(titleMedium!),
-    titleSmall: transform(titleSmall!),
-    bodyLarge: transform(bodyLarge!),
-    bodyMedium: transform(bodyMedium!),
-    bodySmall: transform(bodySmall!),
-    labelLarge: transform(labelLarge!),
-    labelMedium: transform(labelMedium!),
-    labelSmall: transform(labelSmall!),
-  );
+  TextTheme map(TextStyle Function(TextStyle) transform) {
+    TextStyle? apply(TextStyle? style) =>
+        style == null ? null : transform(style);
+    return copyWith(
+      displayLarge: apply(displayLarge),
+      displayMedium: apply(displayMedium),
+      displaySmall: apply(displaySmall),
+      headlineLarge: apply(headlineLarge),
+      headlineMedium: apply(headlineMedium),
+      headlineSmall: apply(headlineSmall),
+      titleLarge: apply(titleLarge),
+      titleMedium: apply(titleMedium),
+      titleSmall: apply(titleSmall),
+      bodyLarge: apply(bodyLarge),
+      bodyMedium: apply(bodyMedium),
+      bodySmall: apply(bodySmall),
+      labelLarge: apply(labelLarge),
+      labelMedium: apply(labelMedium),
+      labelSmall: apply(labelSmall),
+    );
+  }
 }

@@ -105,6 +105,7 @@ class DialogHelper {
     required String title,
     required String message,
   }) {
+    if (Get.testMode && Get.overlayContext == null) return;
     Get.snackbar(
       title,
       message,
@@ -123,6 +124,7 @@ class DialogHelper {
     required String title,
     required String message,
   }) {
+    if (Get.testMode && Get.overlayContext == null) return;
     Get.snackbar(
       title,
       message,

@@ -1,4 +1,6 @@
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:hsum_chaint/core/navigation/app_router.dart';
+import 'package:hsum_chaint/core/theme/theme_controller.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -77,6 +79,7 @@ ApiService service(FakeAdapter adapter) => ApiService(
 );
 
 void main() {
+  setUpAll(() => initializeDateFormatting('my'));
   tearDown(() {
     Get.reset();
   });
@@ -103,41 +106,130 @@ void main() {
       expect(user.isDonor, isTrue);
       expect(user.can('Donation.Create'), isTrue);
       expect(adapter.requests.first.data, {
-        'identifier': 'donor@example.com',
+        'email': 'donor@example.com',
         'password': 'secret',
       });
     },
   );
 
-  test('register uses one endpoint and numeric system roles', () async {
+  test(
+    'register uses dedicated donor and monk endpoints without roleId',
+    () async {
+      final adapter = FakeAdapter((request) => ok(null));
+      Get.put(service(adapter));
+      final provider = AuthProvider();
+      await provider.signupUser(
+        email: 'donor@example.com',
+        phone: '09',
+        username: 'Donor',
+        password: 'secret',
+      );
+      await provider.signupMonk(
+        email: 'monk@example.com',
+        phone: '08',
+        username: 'Monk',
+        password: 'secret',
+        monasteryName: 'ကျောင်း',
+        monasteryAddress: 'ရန်ကုန်',
+      );
+      expect(adapter.requests[0].path, '/api/v1/auth/register/donor');
+      expect(adapter.requests[0].data.containsKey('roleId'), isFalse);
+      expect(adapter.requests[0].data['email'], 'donor@example.com');
+      expect(adapter.requests[1].path, '/api/v1/auth/register/monk');
+      expect(adapter.requests[1].data.containsKey('roleId'), isFalse);
+      expect(adapter.requests[1].data['email'], 'monk@example.com');
+      expect(adapter.requests[1].data['monasteryName'], 'ကျောင်း');
+      expect(adapter.requests[1].data.containsKey('monastery_name'), isFalse);
+    },
+  );
+
+  test('register with otp includes otp in payload', () async {
     final adapter = FakeAdapter((request) => ok(null));
     Get.put(service(adapter));
     final provider = AuthProvider();
     await provider.signupUser(
       email: 'donor@example.com',
-      phone: '09',
       username: 'Donor',
       password: 'secret',
+      otp: '123456',
     );
-    await provider.signupMonk(
-      email: 'monk@example.com',
-      phone: '08',
-      username: 'Monk',
-      password: 'secret',
-      monasteryName: 'ကျောင်း',
-      monasteryAddress: 'ရန်ကုန်',
-    );
-    expect(
-      adapter.requests.map((r) => r.path),
-      everyElement('/api/v1/auth/register'),
-    );
-    expect(adapter.requests[0].data['roleId'], 3);
-    expect(adapter.requests[0].data['email'], 'donor@example.com');
-    expect(adapter.requests[1].data['roleId'], 2);
-    expect(adapter.requests[1].data['email'], 'monk@example.com');
-    expect(adapter.requests[1].data['monasteryName'], 'ကျောင်း');
-    expect(adapter.requests[1].data.containsKey('monastery_name'), isFalse);
+    expect(adapter.requests[0].path, '/api/v1/auth/register/donor');
+    expect(adapter.requests[0].data['otp'], '123456');
   });
+
+  test(
+    'registration auto-login unwraps session and establishes user',
+    () async {
+      final adapter = FakeAdapter((request) {
+        if (request.path == '/api/v1/auth/register/donor') return ok(session);
+        expect(request.path, '/api/v1/user/7');
+        expect(request.headers['Authorization'], 'Bearer access');
+        return ok({
+          'id': 7,
+          'name': 'အလှူရှင်သစ်',
+          'email': 'newdonor@example.com',
+          'roleId': 3,
+        });
+      });
+      Get.put(service(adapter));
+      final repo = AuthRepository(AuthProvider());
+      final (failure, user) = await repo.signupUser(
+        email: 'newdonor@example.com',
+        username: 'အလှူရှင်သစ်',
+        password: 'secret',
+        otp: '123456',
+      );
+      expect(failure, isNull);
+      expect(user, isNotNull);
+      expect(user!.name, 'အလှူရှင်သစ်');
+      expect(user.token, 'access');
+    },
+  );
+
+  test(
+    'requestRegisterOtp and forgotPassword send only destination without channel or purpose',
+    () async {
+      final adapter = FakeAdapter((_) => ok(null));
+      Get.put(service(adapter));
+      final provider = AuthProvider();
+
+      await provider.requestRegisterOtp('register@example.com');
+      await provider.forgotPassword('forgot@example.com');
+
+      expect(adapter.requests[0].path, '/api/v1/auth/register/request-otp');
+      expect(adapter.requests[0].data, {'destination': 'register@example.com'});
+      expect(adapter.requests[1].path, '/api/v1/auth/forgot-password');
+      expect(adapter.requests[1].data, {'destination': 'forgot@example.com'});
+    },
+  );
+
+  test(
+    'AuthController resendOtp routes REGISTER to register/request-otp and RESET_PASSWORD to forgot-password',
+    () async {
+      Get.testMode = true;
+      try {
+        final adapter = FakeAdapter((_) => ok(null));
+        Get.put(service(adapter));
+        final controller = AuthController(AuthRepository(AuthProvider()));
+
+        await controller.resendOtp(
+          destination: 'reg@example.com',
+          purpose: 'REGISTER',
+        );
+        await controller.resendOtp(
+          destination: 'reset@example.com',
+          purpose: 'RESET_PASSWORD',
+        );
+
+        expect(adapter.requests[0].path, '/api/v1/auth/register/request-otp');
+        expect(adapter.requests[0].data, {'destination': 'reg@example.com'});
+        expect(adapter.requests[1].path, '/api/v1/auth/forgot-password');
+        expect(adapter.requests[1].data, {'destination': 'reset@example.com'});
+      } finally {
+        Get.testMode = false;
+      }
+    },
+  );
 
   test('admin accounts are not admitted to mobile', () async {
     final adapter = FakeAdapter((_) => ok({...session, 'roleId': 1}));
@@ -150,91 +242,160 @@ void main() {
     expect(adapter.requests, hasLength(1));
   });
 
-  test('list and search use different paths and keyword parameter', () async {
-    final adapter = FakeAdapter((_) => ok([], pagination: pagination));
-    final repo = MobileRepository(service(adapter));
-    await repo.monasteries();
-    await repo.monasteries(keyword: '  Yangon  ', page: 2);
-    await repo.monasteries(keyword: ' ');
-    expect(adapter.requests[0].path, '/api/v1/monasteries');
-    expect(adapter.requests[0].queryParameters.containsKey('keyword'), isFalse);
-    expect(adapter.requests[1].path, '/api/v1/monasteries/search');
-    expect(adapter.requests[1].queryParameters['keyword'], 'Yangon');
-    expect(adapter.requests[1].queryParameters['pageNumber'], 2);
-    expect(adapter.requests[2].path, '/api/v1/monasteries');
-  });
-
-  test('all joined monasteries are loaded across pages', () async {
-    final adapter = FakeAdapter((r) {
-      final page = r.queryParameters['pageNumber'];
-      return ok(
-        [
-          {'id': page, 'monasteryName': 'Space $page', 'currentUserRoleId': 4},
-        ],
-        pagination: {
-          ...pagination,
-          'pageNumber': page,
-          'totalPages': 2,
-          'totalCount': 2,
-        },
+  test(
+    'list and search feeds use different paths and keyword parameter',
+    () async {
+      final adapter = FakeAdapter(
+        (_) => ok(
+          [],
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 15,
+          },
+        ),
       );
-    });
-    final spaces = await MobileRepository(service(adapter)).allMine();
-    expect(spaces.map((m) => m.id), [1, 2]);
-    expect(spaces.first.canOperate, isFalse);
+      final repo = MobileRepository(service(adapter));
+      await repo.monasteriesFeed();
+      await repo.monasteriesFeed(keyword: '  Yangon  ', lastId: 2);
+      await repo.monasteriesFeed(keyword: ' ');
+      expect(adapter.requests[0].path, '/api/v1/monasteries/feed');
+      expect(
+        adapter.requests[0].queryParameters.containsKey('keyword'),
+        isFalse,
+      );
+      expect(adapter.requests[1].path, '/api/v1/monasteries/search/feed');
+      expect(adapter.requests[1].queryParameters['keyword'], 'Yangon');
+      expect(adapter.requests[1].queryParameters['lastId'], 2);
+      expect(adapter.requests[2].path, '/api/v1/monasteries/feed');
+    },
+  );
+
+  test(
+    'all joined monasteries are loaded across cursor pages and hydrated with permissions',
+    () async {
+      final adapter = FakeAdapter((r) {
+        if (r.path.endsWith('/permissions')) {
+          return ok([
+            {
+              'id': 8,
+              'name': 'Space.ViewMembers',
+              'description': 'View members',
+            },
+          ]);
+        }
+        final lastId = r.queryParameters['lastId'];
+        final id = lastId == null ? 1 : 2;
+        return ok(
+          [
+            {
+              'id': id,
+              'monasteryName': 'Space $id',
+              'currentUserRoleId': 4,
+              'currentUserRoleName': 'Viewer',
+            },
+          ],
+          pagination: {
+            'nextCursor': lastId == null ? 1 : null,
+            'hasNextPage': lastId == null,
+            'pageSize': 50,
+          },
+        );
+      });
+      final spaces = await MobileRepository(service(adapter)).allMine();
+      expect(spaces.map((m) => m.id), [1, 2]);
+      expect(spaces.first.roleName, 'Viewer');
+      expect(spaces.first.hasSpacePermission('Space.ViewMembers'), isTrue);
+      expect(spaces.first.hasSpacePermission('Donation.Review'), isFalse);
+      expect(adapter.requests.first.path, '/api/v1/monasteries/mine/feed');
+    },
+  );
+
+  test('spaceRoles repository method maps backend roles', () async {
+    final adapter = FakeAdapter(
+      (_) => ok([
+        {'id': 1, 'name': 'Owner', 'description': 'Space owner'},
+        {'id': 5, 'name': 'Custom Steward', 'description': 'Custom role'},
+      ]),
+    );
+    final roles = await MobileRepository(service(adapter)).spaceRoles(10);
+    expect(roles.map((r) => (r.id, r.name)), [
+      (1, 'Owner'),
+      (5, 'Custom Steward'),
+    ]);
+    expect(adapter.requests.single.path, '/api/v1/monasteries/10/roles');
   });
 
-  test('cursor-based feed repository methods map routes and query parameters correctly', () async {
-    final adapter = FakeAdapter((r) => ResponseBody.fromString(
-      jsonEncode({
-        'isSuccess': true,
-        'message': 'Success',
-        'data': [
-          {'id': 10, 'monasteryName': 'Feed Monastery', 'monasterySpaceId': 1, 'donationType': 1, 'status': 2},
-        ],
-        'pagination': {
-          'nextCursor': 10,
-          'hasNextPage': true,
-          'pageSize': 15,
-        },
-      }),
-      200,
-      headers: {
-        Headers.contentTypeHeader: [Headers.jsonContentType],
-      },
-    ));
-    final repo = MobileRepository(service(adapter));
+  test(
+    'cursor-based feed repository methods map routes and query parameters correctly',
+    () async {
+      final adapter = FakeAdapter(
+        (r) => ResponseBody.fromString(
+          jsonEncode({
+            'isSuccess': true,
+            'message': 'Success',
+            'data': [
+              {
+                'id': 10,
+                'monasteryName': 'Feed Monastery',
+                'monasterySpaceId': 1,
+                'donationType': 1,
+                'status': 2,
+              },
+            ],
+            'pagination': {
+              'nextCursor': 10,
+              'hasNextPage': true,
+              'pageSize': 15,
+            },
+          }),
+          200,
+          headers: {
+            Headers.contentTypeHeader: [Headers.jsonContentType],
+          },
+        ),
+      );
+      final repo = MobileRepository(service(adapter));
 
-    final mFeed = await repo.monasteriesFeed(pageSize: 15);
-    expect(mFeed.items.single.name, 'Feed Monastery');
-    expect(mFeed.nextCursor, 10);
-    expect(mFeed.hasNextPage, isTrue);
-    expect(adapter.requests.last.path, '/api/v1/monasteries/feed');
-    expect(adapter.requests.last.queryParameters['pageSize'], 15);
+      final mFeed = await repo.monasteriesFeed(pageSize: 15);
+      expect(mFeed.items.single.name, 'Feed Monastery');
+      expect(mFeed.nextCursor, 10);
+      expect(mFeed.hasNextPage, isTrue);
+      expect(adapter.requests.last.path, '/api/v1/monasteries/feed');
+      expect(adapter.requests.last.queryParameters['pageSize'], 15);
 
-    await repo.monasteriesFeed(keyword: 'Mandalay', lastId: 10);
-    expect(adapter.requests.last.path, '/api/v1/monasteries/search/feed');
-    expect(adapter.requests.last.queryParameters['keyword'], 'Mandalay');
-    expect(adapter.requests.last.queryParameters['lastId'], 10);
+      await repo.monasteriesFeed(keyword: 'Mandalay', lastId: 10);
+      expect(adapter.requests.last.path, '/api/v1/monasteries/search/feed');
+      expect(adapter.requests.last.queryParameters['keyword'], 'Mandalay');
+      expect(adapter.requests.last.queryParameters['lastId'], 10);
 
-    await repo.monasteriesFeed(mine: true, lastId: 10);
-    expect(adapter.requests.last.path, '/api/v1/monasteries/mine/feed');
+      await repo.monasteriesFeed(mine: true, lastId: 10);
+      expect(adapter.requests.last.path, '/api/v1/monasteries/mine/feed');
 
-    final dFeed = await repo.donationsFeed(lastId: 5, monasteryId: 1, status: 2);
-    expect(dFeed.items.single.id, 10);
-    expect(adapter.requests.last.path, '/api/v1/donations/feed');
-    expect(adapter.requests.last.queryParameters['lastId'], 5);
-    expect(adapter.requests.last.queryParameters['monasterySpaceId'], 1);
-    expect(adapter.requests.last.queryParameters['status'], 2);
+      final dFeed = await repo.donationsFeed(
+        lastId: 5,
+        monasteryId: 1,
+        status: 2,
+      );
+      expect(dFeed.items.single.id, 10);
+      expect(adapter.requests.last.path, '/api/v1/donations/feed');
+      expect(adapter.requests.last.queryParameters['lastId'], 5);
+      expect(adapter.requests.last.queryParameters['monasterySpaceId'], 1);
+      expect(adapter.requests.last.queryParameters['status'], 2);
 
-    await repo.notificationsFeed(7, lastId: 10);
-    expect(adapter.requests.last.path, '/api/v1/user/7/notification/feed');
-    expect(adapter.requests.last.queryParameters['lastId'], 10);
+      await repo.notificationsFeed(7, lastId: 10);
+      expect(adapter.requests.last.path, '/api/v1/user/7/notification/feed');
+      expect(adapter.requests.last.queryParameters['lastId'], 10);
 
-    await repo.invitationsFeed(7, lastId: 10);
-    expect(adapter.requests.last.path, '/api/v1/user/7/invitations/feed');
-    expect(adapter.requests.last.queryParameters['lastId'], 10);
-  });
+      await repo.invitationsFeed(7, lastId: 10);
+      expect(adapter.requests.last.path, '/api/v1/user/7/invitations/feed');
+      expect(adapter.requests.last.queryParameters['lastId'], 10);
+
+      await repo.membersFeed(4, lastId: 10);
+      expect(adapter.requests.last.path, '/api/v1/monasteries/4/members/feed');
+      expect(adapter.requests.last.queryParameters['lastId'], 10);
+    },
+  );
 
   test(
     'calendar scope and recurring payload follow backend contracts',
@@ -340,7 +501,8 @@ void main() {
         if (r.path.endsWith('/refresh-token')) {
           refreshes++;
           expect(r.data, {'userId': 7, 'refreshToken': 'old-refresh'});
-          await Future<void>.delayed(const Duration(milliseconds: 20));
+          // Arrange & Act: yield microtask so concurrent requests queue behind one refresh
+          await Future<void>.microtask(() {});
           return ok({
             ...session,
             'accessToken': 'new-access',
@@ -402,7 +564,7 @@ void main() {
       await tester.pumpWidget(const MyApp());
       await tester.pumpAndSettle();
       expect(find.text('ဝင်ရောက်ရန်'), findsOneWidget);
-      expect(find.text('အီးမေးလ်'), findsOneWidget);
+      expect(find.text('အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ်'), findsOneWidget);
       expect(find.textContaining('OTP'), findsNothing);
       await tester.tap(find.text('အကောင့်သစ်'));
       await tester.pumpAndSettle();
@@ -423,10 +585,17 @@ void main() {
       if (r.path.endsWith('/calendar')) {
         return ok({'totalDonationsCount': 0, 'totalAmount': 0, 'days': []});
       }
-      if (r.path.endsWith('/notification')) {
-        return ok([
-          {'id': 1, 'message': 'အသိပေးချက်', 'isRead': false},
-        ], pagination: pagination);
+      if (r.path.endsWith('/notification/feed')) {
+        return ok(
+          [
+            {'id': 1, 'message': 'အသိပေးချက်', 'isRead': false},
+          ],
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 50,
+          },
+        );
       }
       return ok([], pagination: pagination);
     });
@@ -447,7 +616,8 @@ void main() {
     expect(
       adapter.requests.any(
         (r) =>
-            (r.path == '/api/v1/donations' || r.path == '/api/v1/donations/feed') &&
+            (r.path == '/api/v1/donations' ||
+                r.path == '/api/v1/donations/feed') &&
             r.queryParameters['donorId'] == 7,
       ),
       isTrue,
@@ -549,6 +719,7 @@ void main() {
       Get.put<ApiService>(api);
       final repo = AuthRepository(AuthProvider());
       final controller = AuthController(repo, secureStorage: secureStorage);
+      Get.put<ThemeController>(ThemeController());
       Get.put<AuthController>(controller);
 
       expect(controller.isAuthenticated, isFalse);
@@ -561,9 +732,12 @@ void main() {
         refreshToken: 'jwt-refresh-token',
         permissions: const ['Donation.Create'],
       );
+      // Act
       controller.currentUser.value = testUser;
+      await controller.flushStorage();
 
       final stored = await secureStorage.read(key: AuthController.sessionKey);
+      // Assert
       expect(stored, isNotNull);
       final decoded = jsonDecode(stored!) as Map<String, dynamic>;
       expect(decoded['id'], 42);
@@ -588,20 +762,24 @@ void main() {
       expect(newController.currentUser.value?.name, 'Test Donor');
       expect(newController.currentUser.value?.token, 'jwt-access-token');
 
-      // Test token refresh updates storage
+      // Act: refresh tokens
       Get.find<ApiService>().onTokenRefreshed?.call(
         'new-access-token',
         'new-refresh-token',
       );
-      final updatedStored = await secureStorage.read(key: AuthController.sessionKey);
+      await newController.flushStorage();
+      final updatedStored = await secureStorage.read(
+        key: AuthController.sessionKey,
+      );
       expect(updatedStored, isNotNull);
-      final updatedDecoded =
-          jsonDecode(updatedStored!) as Map<String, dynamic>;
+      final updatedDecoded = jsonDecode(updatedStored!) as Map<String, dynamic>;
       expect(updatedDecoded['accessToken'], 'new-access-token');
       expect(updatedDecoded['refreshToken'], 'new-refresh-token');
 
-      // Test clearing session
+      // Act: clear session
       newController.currentUser.value = null;
+      await newController.flushStorage();
+      // Assert
       expect(await secureStorage.read(key: AuthController.sessionKey), isNull);
     },
   );
@@ -625,13 +803,25 @@ void main() {
       Get.put<ApiService>(api);
       final repo = AuthRepository(AuthProvider());
       final controller = AuthController(repo, secureStorage: secureStorage);
+      Get.put<ThemeController>(ThemeController());
       Get.put<AuthController>(controller);
 
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // Act
+      await controller.flushStorage();
 
+      // Assert
       expect(controller.isAuthenticated, isTrue);
       expect(controller.currentUser.value?.id, '99');
-      expect(await secureStorage.read(key: AuthController.sessionKey), legacyJson);
+      final migrated =
+          jsonDecode(
+                await secureStorage.read(key: AuthController.sessionKey) ??
+                    '{}',
+              )
+              as Map<String, dynamic>;
+      expect(migrated['id'], 99);
+      expect(migrated['name'], 'Legacy User');
+      expect(migrated['accessToken'], 'legacy-token');
+      expect(migrated['refreshToken'], 'legacy-refresh');
       expect(prefs.getString(AuthController.sessionKey), isNull);
     },
   );
@@ -659,6 +849,7 @@ void main() {
         secureStorage: secureStorage,
         initialSession: initialJson,
       );
+      Get.put<ThemeController>(ThemeController());
       Get.put<AuthController>(controller);
 
       final appRouter = AppRouter(authController: controller);
@@ -677,7 +868,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.isAuthenticated, isTrue);
-      expect(await secureStorage.read(key: AuthController.sessionKey), isNotNull);
+      expect(
+        await secureStorage.read(key: AuthController.sessionKey),
+        isNotNull,
+      );
 
       controller.logout();
       await tester.pumpAndSettle();
@@ -690,75 +884,100 @@ void main() {
 
       expect(controller.isAuthenticated, isFalse);
       expect(controller.currentUser.value, isNull);
+      await tester.pump(const Duration(milliseconds: 10));
       expect(await secureStorage.read(key: AuthController.sessionKey), isNull);
     },
   );
 
-  testWidgets(
-    'logout fails when network is offline and keeps session intact',
-    (tester) async {
-      const initialJson =
-          '{"id": 42, "name": "Donor", "phoneNumber": "09123", "roleId": 3, "accessToken": "token", "refreshToken": "refresh"}';
-      FlutterSecureStorage.setMockInitialValues({
-        AuthController.sessionKey: initialJson,
-      });
-      const secureStorage = FlutterSecureStorage();
-      Get.put<FlutterSecureStorage>(secureStorage);
+  test('refresh-token request omits expired Authorization header', () async {
+    var calls = 0;
+    final adapter = FakeAdapter((r) {
+      calls++;
+      if (r.path == '/api/v1/auth/refresh-token') {
+        expect(r.headers.containsKey('Authorization'), isFalse);
+        return ok({'accessToken': 'new-access', 'refreshToken': 'new-refresh'});
+      }
+      if (calls == 1) {
+        return fail(401, 'Unauthorized');
+      }
+      expect(r.headers['Authorization'], 'Bearer new-access');
+      return ok({'id': 1});
+    });
+    final api = service(adapter);
+    api.setSession('expired-access', 'refresh-1', 7);
+    final res = await api.get('/api/v1/user/7');
+    expect(res.data['data']['id'], 1);
+  });
 
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      Get.put<SharedPreferences>(prefs);
+  testWidgets('logout fails when network is offline and keeps session intact', (
+    tester,
+  ) async {
+    const initialJson =
+        '{"id": 42, "name": "Donor", "phoneNumber": "09123", "roleId": 3, "accessToken": "token", "refreshToken": "refresh"}';
+    FlutterSecureStorage.setMockInitialValues({
+      AuthController.sessionKey: initialJson,
+    });
+    const secureStorage = FlutterSecureStorage();
+    Get.put<FlutterSecureStorage>(secureStorage);
 
-      // Simulates network failure / 500 error on /api/v1/auth/logout
-      final api = service(FakeAdapter((r) {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    Get.put<SharedPreferences>(prefs);
+
+    // Simulates network failure / 500 error on /api/v1/auth/logout
+    final api = service(
+      FakeAdapter((r) {
         if (r.path.endsWith('/logout')) {
           return fail(500, 'Network disconnected');
         }
         return ok(true);
-      }));
-      Get.put<ApiService>(api);
-      final repo = AuthRepository(AuthProvider());
-      final controller = AuthController(
-        repo,
-        secureStorage: secureStorage,
-        initialSession: initialJson,
-      );
-      Get.put<AuthController>(controller);
+      }),
+    );
+    Get.put<ApiService>(api);
+    final repo = AuthRepository(AuthProvider());
+    final controller = AuthController(
+      repo,
+      secureStorage: secureStorage,
+      initialSession: initialJson,
+    );
+    Get.put<ThemeController>(ThemeController());
+    Get.put<AuthController>(controller);
 
-      final appRouter = AppRouter(authController: controller);
-      addTearDown(() {
-        appRouter.dispose();
-      });
+    final appRouter = AppRouter(authController: controller);
+    addTearDown(() {
+      appRouter.dispose();
+    });
 
-      await tester.pumpWidget(
-        GetMaterialApp.router(
-          routeInformationProvider: appRouter.router.routeInformationProvider,
-          routeInformationParser: appRouter.router.routeInformationParser,
-          routerDelegate: appRouter.router.routerDelegate,
-          backButtonDispatcher: appRouter.router.backButtonDispatcher,
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      GetMaterialApp.router(
+        routeInformationProvider: appRouter.router.routeInformationProvider,
+        routeInformationParser: appRouter.router.routeInformationParser,
+        routerDelegate: appRouter.router.routerDelegate,
+        backButtonDispatcher: appRouter.router.backButtonDispatcher,
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(controller.isAuthenticated, isTrue);
+    expect(controller.isAuthenticated, isTrue);
 
-      controller.logout();
-      await tester.pumpAndSettle();
+    controller.logout();
+    await tester.pumpAndSettle();
 
-      expect(find.text('အကောင့်မှ ထွက်မည်'), findsOneWidget);
-      expect(find.text('ထွက်မည်'), findsOneWidget);
+    expect(find.text('အကောင့်မှ ထွက်မည်'), findsOneWidget);
+    expect(find.text('ထွက်မည်'), findsOneWidget);
 
-      await tester.tap(find.text('ထွက်မည်'));
-      await tester.pumpAndSettle();
+    await tester.tap(find.text('ထွက်မည်'));
+    await tester.pumpAndSettle();
 
-      // Session remains intact because network/server failed
-      expect(controller.isAuthenticated, isTrue);
-      expect(controller.currentUser.value, isNotNull);
-      expect(await secureStorage.read(key: AuthController.sessionKey), isNotNull);
-    },
-  );
+    // Session remains intact because network/server failed
+    expect(controller.isAuthenticated, isTrue);
+    expect(controller.currentUser.value, isNotNull);
+    expect(await secureStorage.read(key: AuthController.sessionKey), isNotNull);
+  });
 
-  testWidgets('LoadView renders ShimmerSkeletonList while loading', (tester) async {
+  testWidgets('LoadView renders ShimmerSkeletonList while loading', (
+    tester,
+  ) async {
     final completer = Completer<String>();
     await tester.pumpWidget(
       MaterialApp(
@@ -782,27 +1001,36 @@ void main() {
     expect(find.text('Loaded Content'), findsOneWidget);
   });
 
-  testWidgets('EmptyStateView renders icon, title, description, and optional action', (tester) async {
-    var tapped = false;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: EmptyStateView(
-            icon: Icons.volunteer_activism_outlined,
-            title: 'လှူဒါန်းမှု မှတ်တမ်း မရှိသေးပါ',
-            description: 'ဆွမ်း သို့မဟုတ် ဝတ္ထုငွေ လှူဒါန်းမှုများကို ဤနေရာတွင် စာရင်းသွင်း ကြည့်ရှုနိုင်ပါသည်။',
-            actionLabel: 'လှူဒါန်းရန်',
-            onAction: () => tapped = true,
+  testWidgets(
+    'EmptyStateView renders icon, title, description, and optional action',
+    (tester) async {
+      var tapped = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: EmptyStateView(
+              icon: Icons.volunteer_activism_outlined,
+              title: 'လှူဒါန်းမှု မှတ်တမ်း မရှိသေးပါ',
+              description:
+                  'ဆွမ်း သို့မဟုတ် ဝတ္ထုငွေ လှူဒါန်းမှုများကို ဤနေရာတွင် စာရင်းသွင်း ကြည့်ရှုနိုင်ပါသည်။',
+              actionLabel: 'လှူဒါန်းရန်',
+              onAction: () => tapped = true,
+            ),
           ),
         ),
-      ),
-    );
+      );
 
-    expect(find.text('လှူဒါန်းမှု မှတ်တမ်း မရှိသေးပါ'), findsOneWidget);
-    expect(find.text('ဆွမ်း သို့မဟုတ် ဝတ္ထုငွေ လှူဒါန်းမှုများကို ဤနေရာတွင် စာရင်းသွင်း ကြည့်ရှုနိုင်ပါသည်။'), findsOneWidget);
-    expect(find.text('လှူဒါန်းရန်'), findsOneWidget);
+      expect(find.text('လှူဒါန်းမှု မှတ်တမ်း မရှိသေးပါ'), findsOneWidget);
+      expect(
+        find.text(
+          'ဆွမ်း သို့မဟုတ် ဝတ္ထုငွေ လှူဒါန်းမှုများကို ဤနေရာတွင် စာရင်းသွင်း ကြည့်ရှုနိုင်ပါသည်။',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('လှူဒါန်းရန်'), findsOneWidget);
 
-    await tester.tap(find.text('လှူဒါန်းရန်'));
-    expect(tapped, isTrue);
-  });
+      await tester.tap(find.text('လှူဒါန်းရန်'));
+      expect(tapped, isTrue);
+    },
+  );
 }

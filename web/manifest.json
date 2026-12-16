@@ -4,7 +4,7 @@
   "start_url": ".",
   "display": "standalone",
   "background_color": "#FBF9F5",
-  "theme_color": "#B45A09",
+  "theme_color": "#A14F06",
   "description": "Monastery alms donations and schedules.",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,

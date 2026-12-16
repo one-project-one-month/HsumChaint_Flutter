@@ -4,7 +4,7 @@ import '../services/api_service.dart';
 class MobileRepository {
   final ApiService api;
   MobileRepository(this.api);
-  Future<Json> call(
+  Future<Json> _call(
     String method,
     String path, {
     Json? body,
@@ -19,31 +19,8 @@ class MobileRepository {
     return Json.from(response.data);
   }
 
-  Future<Json> object(String path, {Json? query}) async =>
-      Json.from((await call('GET', path, query: query))['data'] ?? {});
-  Future<PageData<Monastery>> monasteries({
-    String keyword = '',
-    bool mine = false,
-    int page = 1,
-  }) async {
-    final path = mine
-        ? '/api/v1/monasteries/mine'
-        : keyword.trim().isEmpty
-        ? '/api/v1/monasteries'
-        : '/api/v1/monasteries/search';
-    return PageData.fromJson(
-      await call(
-        'GET',
-        path,
-        query: {
-          'pageNumber': page,
-          'pageSize': 10,
-          if (!mine && keyword.trim().isNotEmpty) 'keyword': keyword.trim(),
-        },
-      ),
-      Monastery.fromJson,
-    );
-  }
+  Future<Json> _object(String path, {Json? query}) async =>
+      Json.from((await _call('GET', path, query: query))['data'] ?? {});
 
   Future<CursorPageData<Monastery>> monasteriesFeed({
     String keyword = '',
@@ -57,7 +34,7 @@ class MobileRepository {
         ? '/api/v1/monasteries/feed'
         : '/api/v1/monasteries/search/feed';
     return CursorPageData.fromJson(
-      await call(
+      await _call(
         'GET',
         path,
         query: {
@@ -70,34 +47,63 @@ class MobileRepository {
     );
   }
 
-  Future<List<Monastery>> allMine() async {
-    final items = <Monastery>[];
-    var page = 1;
-    while (true) {
-      final result = await monasteries(mine: true, page: page++);
-      items.addAll(result.items);
-      if (!result.hasNext) return items;
-    }
+  Future<List<String>> spacePermissions(int monasteryId) async {
+    final res = await _call(
+      'GET',
+      '/api/v1/monasteries/$monasteryId/permissions',
+    );
+    final list = res['data'] as List? ?? [];
+    return list
+        .map((e) => Json.from(e)['name']?.toString() ?? '')
+        .where((name) => name.isNotEmpty)
+        .toList();
   }
 
-  Future<PageData<Donation>> donations({
-    int page = 1,
-    int? monasteryId,
-    int? donorId,
-    int? status,
-  }) async => PageData.fromJson(
-    await call(
+  Future<List<SpaceRoleItem>> spaceRoles(int monasteryId) async {
+    final res = await _call('GET', '/api/v1/monasteries/$monasteryId/roles');
+    final list = res['data'] as List? ?? [];
+    return list.map((e) => SpaceRoleItem.fromJson(Json.from(e))).toList();
+  }
+
+  Future<List<Monastery>> allMine() async {
+    final items = <Monastery>[];
+    int? cursor;
+    while (true) {
+      final result = await monasteriesFeed(
+        mine: true,
+        lastId: cursor,
+        pageSize: 50,
+      );
+      items.addAll(result.items);
+      if (!result.hasNextPage || result.nextCursor == null) break;
+      cursor = result.nextCursor;
+    }
+    return Future.wait(
+      items.map((m) async {
+        try {
+          final perms = await spacePermissions(m.id);
+          return m.copyWith(spacePermissions: perms.toSet());
+        } catch (_) {
+          return m;
+        }
+      }),
+    );
+  }
+
+  Future<CursorPageData<Json>> membersFeed(
+    int monasteryId, {
+    int? lastId,
+    int pageSize = 15,
+  }) async => CursorPageData.fromJson(
+    await _call(
       'GET',
-      '/api/v1/donations',
+      '/api/v1/monasteries/$monasteryId/members/feed',
       query: {
-        'pageNumber': page,
-        'pageSize': 10,
-        'monasterySpaceId': ?monasteryId,
-        'donorId': ?donorId,
-        'status': ?status,
+        'pageSize': pageSize,
+        if (lastId != null && lastId > 0) 'lastId': lastId,
       },
     ),
-    Donation.fromJson,
+    (json) => json,
   );
 
   Future<CursorPageData<Donation>> donationsFeed({
@@ -107,7 +113,7 @@ class MobileRepository {
     int? donorId,
     int? status,
   }) async => CursorPageData.fromJson(
-    await call(
+    await _call(
       'GET',
       '/api/v1/donations/feed',
       query: {
@@ -126,7 +132,7 @@ class MobileRepository {
     int? lastId,
     int pageSize = 15,
   }) async => CursorPageData.fromJson(
-    await call(
+    await _call(
       'GET',
       '/api/v1/user/$userId/notification/feed',
       query: {
@@ -142,7 +148,7 @@ class MobileRepository {
     int? lastId,
     int pageSize = 15,
   }) async => CursorPageData.fromJson(
-    await call(
+    await _call(
       'GET',
       '/api/v1/user/$userId/invitations/feed',
       query: {
@@ -157,7 +163,7 @@ class MobileRepository {
     int? monasteryId,
     int? status,
   }) async => CalendarSummary.fromJson(
-    await object(
+    await _object(
       '/api/v1/donations/calendar',
       query: {
         'year': month.year,
@@ -167,17 +173,12 @@ class MobileRepository {
       },
     ),
   );
-  Future<PageData<Json>> list(String path, {int page = 1}) async =>
-      PageData.fromJson(
-        await call('GET', path, query: {'pageNumber': page, 'pageSize': 10}),
-        (json) => json,
-      );
   Future<void> donate(
     Json body, {
     bool manual = false,
     bool recurring = false,
   }) async {
-    await call(
+    await _call(
       'POST',
       '/api/v1/donations/${recurring ? 'recurring/' : ''}${manual ? 'manual' : 'request'}',
       body: body,
@@ -186,9 +187,11 @@ class MobileRepository {
 
   Future<List<DonationStatusItem>> fetchStatuses() async {
     try {
-      final res = await call('GET', '/api/v1/donations/statuses');
+      final res = await _call('GET', '/api/v1/donations/statuses');
       final list = res['data'] as List? ?? [];
-      return list.map((e) => DonationStatusItem.fromJson(Json.from(e))).toList();
+      return list
+          .map((e) => DonationStatusItem.fromJson(Json.from(e)))
+          .toList();
     } catch (_) {
       return [
         for (var i = 0; i < donationStatuses.length; i++)
@@ -201,6 +204,71 @@ class MobileRepository {
     }
   }
 
+  Future<Json> getDonation(int id) => _object('/api/v1/donations/$id');
+
+  Future<void> createBatchDonations(
+    int? monasterySpaceId,
+    List<Json> donations,
+  ) => _call(
+    'POST',
+    '/api/v1/donations/batch',
+    body: {'monasterySpaceId': monasterySpaceId, 'donations': donations},
+  );
+
+  Future<Monastery> getMonastery(int id) async =>
+      Monastery.fromJson(await _object('/api/v1/monasteries/$id'));
+
+  Future<void> createMonastery(Json body) =>
+      _call('POST', '/api/v1/monasteries', body: body);
+
+  Future<void> updateMonastery(int id, Json body) =>
+      _call('PATCH', '/api/v1/monasteries/$id', body: body);
+
+  Future<void> deleteMonastery(int id) =>
+      _call('DELETE', '/api/v1/monasteries/$id');
+
+  Future<void> inviteMember(int monasteryId, Json body) =>
+      _call('POST', '/api/v1/monasteries/$monasteryId/invitations', body: body);
+
+  Future<void> respondToInvitation(int invitationId, int status) => _call(
+    'POST',
+    '/api/v1/monasteries/invitations/$invitationId/respond',
+    body: {'status': status},
+  );
+
+  Future<void> updateMemberRole(
+    int monasteryId,
+    dynamic memberUserId,
+    int spaceRoleId,
+  ) => _call(
+    'PUT',
+    '/api/v1/monasteries/$monasteryId/members/$memberUserId/role',
+    body: {'spaceRoleId': spaceRoleId},
+  );
+
+  Future<void> removeMember(int monasteryId, dynamic memberUserId) =>
+      _call('DELETE', '/api/v1/monasteries/$monasteryId/members/$memberUserId');
+
+  Future<void> clearNotifications(int userId) =>
+      _call('DELETE', '/api/v1/user/$userId/notification');
+
+  Future<Json> getUserProfile(String userId) => _object('/api/v1/user/$userId');
+
+  Future<void> updateUserProfile(Json body) =>
+      _call('PUT', '/api/v1/user', body: body);
+
+  Future<Json> getUserSettings(String userId) =>
+      _object('/api/v1/user/$userId/settings');
+
+  Future<void> updateUserSettings(String userId, Json body) =>
+      _call('PUT', '/api/v1/user/$userId/settings', body: body);
+
+  Future<Json> getMonkProfile(String userId) =>
+      _object('/api/v1/user/$userId/monk-profile');
+
+  Future<void> updateMonkProfile(String userId, Json body) =>
+      _call('PATCH', '/api/v1/user/$userId/monk-profile', body: body);
+
   Future<void> donationAction(int id, String action, {Json? body}) async {
     final method = switch (action) {
       'delete' => 'DELETE',
@@ -208,7 +276,7 @@ class MobileRepository {
       'status' => 'PUT',
       _ => 'POST',
     };
-    await call(
+    await _call(
       method,
       '/api/v1/donations/$id${action == 'delete' ? '' : '/$action'}',
       body: body,
@@ -216,7 +284,7 @@ class MobileRepository {
   }
 
   Future<void> notification(int id, int userId, {bool delete = false}) async {
-    await call(
+    await _call(
       delete ? 'DELETE' : 'PATCH',
       '/api/v1/notifications/${delete ? 'delete' : 'read-noti'}',
       body: {'notificationId': id, 'userId': userId},

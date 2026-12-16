@@ -1,3 +1,4 @@
+import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
@@ -40,7 +41,10 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
     final confirmPassword = confirmPasswordController.text.trim();
 
     if (email.isEmpty || otp.isEmpty) {
-      Get.snackbar('Error', 'Missing email or OTP code. Please request OTP again.');
+      Get.snackbar(
+        'Error',
+        'Missing email or OTP code. Please request OTP again.',
+      );
       return;
     }
 
@@ -50,10 +54,7 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
     }
 
     if (newPassword.length < 6) {
-      Get.snackbar(
-        'Invalid',
-        'Password must be at least 6 characters',
-      );
+      Get.snackbar('Invalid', 'Password must be at least 6 characters');
       return;
     }
 
@@ -107,7 +108,8 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
             10.h,
             PasswordField(
               controller: newPasswordController,
-              hintText: 'Enter your new password',
+              labelText: 'စကားဝှက်အသစ်',
+              hintText: 'စကားဝှက်အသစ် ရိုက်ထည့်ပါ',
               isVisible: isNewPasswordVisible,
               onToggle: () {
                 setState(() {
@@ -120,7 +122,8 @@ class _ForgotPasswordResetScreenState extends State<ForgotPasswordResetScreen> {
             10.h,
             PasswordField(
               controller: confirmPasswordController,
-              hintText: 'Enter your password',
+              labelText: 'စကားဝှက် အတည်ပြုရန်',
+              hintText: 'စကားဝှက်ကို ထပ်မံရိုက်ထည့်ပါ',
               isVisible: isConfirmPasswordVisible,
               onToggle: () {
                 setState(() {
@@ -139,38 +142,39 @@ class PasswordField extends StatelessWidget {
   const PasswordField({
     super.key,
     required this.controller,
+    this.labelText,
     required this.hintText,
     required this.isVisible,
     required this.onToggle,
   });
 
   final TextEditingController controller;
+  final String? labelText;
   final String hintText;
   final bool isVisible;
   final VoidCallback onToggle;
-
-  static const _fieldBorderColor = Color(0xFFB9852B);
-  static const _hintColor = Color(0xFF9B9B9B);
 
   @override
   Widget build(BuildContext context) {
     return CustomInputTextField(
       controller: controller,
       textStyle: const TextStyle(fontSize: 16, color: Colors.black),
+      labelText: labelText,
       hintText: hintText,
       hintStyle: const TextStyle(
         fontSize: 16,
-        color: _hintColor,
+        color: AuthColors.hint,
         fontWeight: FontWeight.w400,
       ),
       fillColor: Colors.transparent,
-      borderColor: _fieldBorderColor,
-      focusedBorderColor: _fieldBorderColor,
+      borderColor: AuthColors.fieldBorder,
+      focusedBorderColor: AuthColors.fieldBorder,
       borderRadius: 10,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
       obscureText: !isVisible,
       showClearButton: false,
       suffixIcon: IconButton(
+        tooltip: 'စကားဝှက် ပြမည် / ဝှက်မည်',
         onPressed: onToggle,
         icon: Icon(
           isVisible ? Icons.visibility_outlined : Icons.visibility_off_outlined,
@@ -214,7 +218,7 @@ class PasswordUpdatedBottomSheet extends StatelessWidget {
                 width: 58,
                 height: 58,
                 decoration: const BoxDecoration(
-                  color: Color(0xFF08C85A),
+                  color: Color(0xFF15803D),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(Icons.check, color: Colors.white, size: 34),

@@ -1,3 +1,4 @@
+import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:hsum_chaint/core/navigation/app_routes.dart';
@@ -19,9 +20,6 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
   final TextEditingController emailController = TextEditingController();
   final AuthController auth = Get.find<AuthController>();
 
-  static const _fieldBorderColor = Color(0xFFB9852B);
-  static const _hintColor = Color(0xFF9B9B9B);
-
   @override
   void dispose() {
     emailController.dispose();
@@ -39,10 +37,7 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
     if (success && mounted) {
       context.push(
         AppRoutes.optPath,
-        extra: {
-          'destination': email,
-          'purpose': 'RESET_PASSWORD',
-        },
+        extra: {'destination': email, 'purpose': 'RESET_PASSWORD'},
       );
     }
   }
@@ -65,15 +60,16 @@ class _ForgotPasswordPhoneScreenState extends State<ForgotPasswordPhoneScreen> {
               controller: emailController,
               keyboardType: TextInputType.emailAddress,
               textStyle: const TextStyle(fontSize: 16, color: Colors.black),
-              hintText: 'Enter your email address',
+              labelText: 'အီးမေးလ်',
+              hintText: 'အီးမေးလ်လိပ်စာ ရိုက်ထည့်ပါ',
               hintStyle: const TextStyle(
                 fontSize: 16,
-                color: _hintColor,
+                color: AuthColors.hint,
                 fontWeight: FontWeight.w400,
               ),
               fillColor: Colors.transparent,
-              borderColor: _fieldBorderColor,
-              focusedBorderColor: _fieldBorderColor,
+              borderColor: AuthColors.fieldBorder,
+              focusedBorderColor: AuthColors.fieldBorder,
               borderRadius: 10,
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: 16,
@@ -137,6 +133,7 @@ class PasswordPageWrapper extends StatelessWidget {
                 Row(
                   children: [
                     IconButton(
+                      tooltip: 'နောက်သို့',
                       onPressed: () => context.pop(),
                       icon: const Icon(
                         Icons.arrow_back_ios_new,

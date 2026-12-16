@@ -1,8 +1,47 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/mobile_models.dart';
+import '../../data/services/api_service.dart';
+
+/// Maps network, timeout, and API errors to user-friendly Burmese messages.
+String friendlyError(Object error) {
+  if (error is ApiFailure && error.message.trim().isNotEmpty) {
+    return error.message;
+  }
+  if (error is TimeoutException) {
+    return 'ချိတ်ဆက်မှု အချိန်ကုန်သွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
+  }
+  if (error is SocketException) {
+    return 'အင်တာနက် ချိတ်ဆက်မှု မရှိပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပေးပါ။';
+  }
+  if (error is DioException) {
+    if (error.error is ApiFailure) {
+      final api = error.error as ApiFailure;
+      if (api.message.trim().isNotEmpty) return api.message;
+    }
+    switch (error.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return 'ချိတ်ဆက်မှု အချိန်ကုန်သွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
+      case DioExceptionType.connectionError:
+        return 'အင်တာနက် ချိတ်ဆက်မှု မရှိပါ။ ချိတ်ဆက်မှုကို စစ်ဆေးပေးပါ။';
+      case DioExceptionType.badResponse:
+        return 'ဆာဗာမှ အချက်အလက် ရယူ၍ မရပါ။ ထပ်မံ ကြိုးစားပေးပါ။';
+      case DioExceptionType.cancel:
+        return 'လုပ်ဆောင်ချက်ကို ပယ်ဖျက်လိုက်ပါသည်။';
+      case DioExceptionType.badCertificate:
+      case DioExceptionType.unknown:
+        break;
+    }
+  }
+  return 'အချက်အလက် ရယူရာတွင် အမှားအယွင်း ဖြစ်ပွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
+}
 
 String dateLabel(DateTime? date) => date == null
     ? 'အချိန် မသတ်မှတ်ရသေးပါ'
@@ -159,10 +198,10 @@ class EmptyStateView extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                if (description != null && description!.isNotEmpty) ...[
+                if (description case final desc? when desc.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
-                    description!,
+                    desc,
                     textAlign: TextAlign.center,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
@@ -170,12 +209,12 @@ class EmptyStateView extends StatelessWidget {
                     ),
                   ),
                 ],
-                if (actionLabel != null && onAction != null) ...[
+                if (actionLabel case final label? when onAction != null) ...[
                   const SizedBox(height: 20),
                   FilledButton.icon(
                     onPressed: onAction,
                     icon: const Icon(Icons.add, size: 18),
-                    label: Text(actionLabel!),
+                    label: Text(label),
                   ),
                 ],
               ],
@@ -246,7 +285,7 @@ class LoadView<T> extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    snapshot.error.toString(),
+                    friendlyError(snapshot.error ?? 'Unknown error'),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 13,
@@ -309,7 +348,7 @@ Future<bool> runAction(
     if (context.mounted) {
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(SnackBar(content: Text(error.toString())));
+      ).showSnackBar(SnackBar(content: Text(friendlyError(error))));
     }
     return false;
   }
@@ -335,6 +374,30 @@ Future<DateTime?> pickDateTime(
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
+/// Dark-mode (background, foreground, border) tuples for [StatusBadge].
+const statusDarkGreen = (
+  Color(0xFF0F2E24),
+  Color(0xFF6EE7B7),
+  Color(0xFF14513D),
+);
+
+/// Dark amber status colors.
+const statusDarkAmber = (
+  Color(0xFF3B2A0A),
+  Color(0xFFFCD34D),
+  Color(0xFF5C430F),
+);
+
+/// Dark blue status colors.
+const statusDarkBlue = (
+  Color(0xFF172554),
+  Color(0xFF93C5FD),
+  Color(0xFF1E3A8A),
+);
+
+/// Dark red status colors.
+const statusDarkRed = (Color(0xFF3B1212), Color(0xFFFCA5A5), Color(0xFF5C1D1D));
+
 /// Uses the backend donation status values.
 class StatusBadge extends StatelessWidget {
   final int status;
@@ -342,33 +405,46 @@ class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.status, required this.label});
   @override
   Widget build(BuildContext context) {
-    final (background, foreground, border) = switch (status) {
-      0 => (
-        const Color(0xFFFEF3C7),
-        const Color(0xFF92400E),
-        const Color(0xFFFDE68A),
-      ),
-      1 => (
-        const Color(0xFFECFDF5),
-        const Color(0xFF065F46),
-        const Color(0xFFA7F3D0),
-      ),
-      2 || 3 => (
-        const Color(0xFFEFF6FF),
-        const Color(0xFF1E40AF),
-        const Color(0xFFBFDBFE),
-      ),
-      4 || 5 => (
-        const Color(0xFFFEE2E2),
-        const Color(0xFF991B1B),
-        const Color(0xFFFECACA),
-      ),
-      _ => (
-        Theme.of(context).colorScheme.primaryContainer,
-        Theme.of(context).colorScheme.onPrimaryContainer,
-        Theme.of(context).colorScheme.outlineVariant,
-      ),
-    };
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final (background, foreground, border) = dark
+        ? switch (status) {
+            0 => statusDarkAmber,
+            1 => statusDarkGreen,
+            2 || 3 => statusDarkBlue,
+            4 || 5 => statusDarkRed,
+            _ => (
+              Theme.of(context).colorScheme.primaryContainer,
+              Theme.of(context).colorScheme.onPrimaryContainer,
+              Theme.of(context).colorScheme.outlineVariant,
+            ),
+          }
+        : switch (status) {
+            0 => (
+              const Color(0xFFFEF3C7),
+              const Color(0xFF92400E),
+              const Color(0xFFFDE68A),
+            ),
+            1 => (
+              const Color(0xFFECFDF5),
+              const Color(0xFF065F46),
+              const Color(0xFFA7F3D0),
+            ),
+            2 || 3 => (
+              const Color(0xFFEFF6FF),
+              const Color(0xFF1E40AF),
+              const Color(0xFFBFDBFE),
+            ),
+            4 || 5 => (
+              const Color(0xFFFEE2E2),
+              const Color(0xFF991B1B),
+              const Color(0xFFFECACA),
+            ),
+            _ => (
+              Theme.of(context).colorScheme.primaryContainer,
+              Theme.of(context).colorScheme.onPrimaryContainer,
+              Theme.of(context).colorScheme.outlineVariant,
+            ),
+          };
     return Semantics(
       label: label,
       excludeSemantics: true,
@@ -427,6 +503,26 @@ class _TactileFeedbackWrapperState extends State<TactileFeedbackWrapper> {
   }
 }
 
+/// A filter chip whose remove button is at least 44x44 with a Burmese tooltip.
+class RemovableFilterChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onDeleted;
+  const RemovableFilterChip({
+    super.key,
+    required this.label,
+    required this.onDeleted,
+  });
+
+  @override
+  Widget build(BuildContext context) => InputChip(
+    label: Text(label, overflow: TextOverflow.ellipsis),
+    onDeleted: onDeleted,
+    deleteIcon: const Icon(Icons.close, size: 18),
+    deleteButtonTooltipMessage: 'စစ်ထုတ်မှု ဖယ်ရန်',
+    materialTapTargetSize: MaterialTapTargetSize.padded,
+  );
+}
+
 /// A consistent page introduction that wraps actions on compact screens.
 class PageHeading extends StatelessWidget {
   final String title, description;
@@ -458,30 +554,76 @@ class PageHeading extends StatelessWidget {
           ),
         ],
       );
-      if (action == null) return copy;
-      if (constraints.maxWidth < 560) {
-        return Column(
+      if (action case final actionWidget?) {
+        if (constraints.maxWidth < 560) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [copy, const SizedBox(height: 16), actionWidget],
+          );
+        }
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [copy, const SizedBox(height: 16), action!],
+          children: [
+            Expanded(child: copy),
+            const SizedBox(width: 20),
+            actionWidget,
+          ],
         );
       }
-      return Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(child: copy),
-          const SizedBox(width: 20),
-          action!,
-        ],
-      );
+      return copy;
     },
   );
 }
+
+Future<T?> showAppBottomSheet<T>({
+  required BuildContext context,
+  required String title,
+  required Widget Function(BuildContext sheetContext) builder,
+}) => showModalBottomSheet<T>(
+  context: context,
+  isScrollControlled: true,
+  useSafeArea: true,
+  builder: (sheetContext) => SingleChildScrollView(
+    padding: EdgeInsets.fromLTRB(
+      24,
+      0,
+      24,
+      24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                title,
+                style: Theme.of(
+                  sheetContext,
+                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+              ),
+            ),
+            IconButton(
+              tooltip: 'ပိတ်ရန်',
+              onPressed: () => Navigator.pop(sheetContext),
+              icon: const Icon(Icons.close),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        builder(sheetContext),
+      ],
+    ),
+  ),
+);
 
 Future<(int?, int?)?> showDonationFilters(
   BuildContext context, {
   required List<Monastery> monasteries,
   required int? monasteryId,
   required int? status,
+  List<DonationStatusItem> statuses = const [],
   String scopeLabel = 'မိမိ၏ လှူဒါန်းမှုများ',
 }) {
   var draftMonastery = monasteryId, draftStatus = status;
@@ -549,14 +691,21 @@ Future<(int?, int?)?> showDonationFilters(
               decoration: const InputDecoration(labelText: 'အခြေအနေ'),
               items: [
                 const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
-                for (var i = 0; i < donationStatuses.length; i++)
-                  DropdownMenuItem(
-                    value: i,
-                    child: Text(
-                      donationStatuses[i],
-                      overflow: TextOverflow.ellipsis,
+                if (statuses.isNotEmpty)
+                  for (final item in statuses)
+                    DropdownMenuItem(
+                      value: item.id,
+                      child: Text(item.label, overflow: TextOverflow.ellipsis),
+                    )
+                else
+                  for (var i = 0; i < donationStatuses.length; i++)
+                    DropdownMenuItem(
+                      value: i,
+                      child: Text(
+                        donationStatuses[i],
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
               ],
               onChanged: (value) =>
                   update(() => draftStatus = value == -1 ? null : value),

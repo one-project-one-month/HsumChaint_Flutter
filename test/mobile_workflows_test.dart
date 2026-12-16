@@ -1,18 +1,28 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart' hide fail;
 import 'package:get/get.dart';
+import 'package:hsum_chaint/core/theme/app_theme.dart';
+import 'package:hsum_chaint/core/theme/theme_controller.dart';
 import 'package:hsum_chaint/data/models/mobile_models.dart';
 import 'package:hsum_chaint/data/models/user_model.dart';
 import 'package:hsum_chaint/data/providers/auth_provider.dart';
 import 'package:hsum_chaint/data/repositories/auth_repository.dart';
 import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/features/authentication/controllers/auth_controller.dart';
+import 'package:hsum_chaint/features/authentication/screens/forgotpwd_screen.dart';
+import 'package:hsum_chaint/features/authentication/screens/mobile_auth_screen.dart';
+import 'package:hsum_chaint/features/authentication/screens/otp_screen.dart';
+import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
+import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/features/mobile/donation_form.dart';
+import 'package:hsum_chaint/features/mobile/donations_screen.dart';
 import 'package:hsum_chaint/features/mobile/monasteries_screen.dart';
 import 'package:hsum_chaint/features/mobile/notifications_screen.dart';
 import 'package:hsum_chaint/features/mobile/profile_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'widget_test.dart'
     show FakeAdapter, ok, fail, service, pagination, session;
 
@@ -28,7 +38,27 @@ final monk = UserModel.fromJson({
     'Donation.Delete',
   ],
 });
-const mine = [Monastery(id: 4, name: 'ကျောင်းတိုက်', roleId: 1, isOwner: true)];
+const mine = [
+  Monastery(
+    id: 4,
+    name: 'ကျောင်းတိုက်',
+    roleId: 1,
+    roleName: 'Owner',
+    isOwner: true,
+    spacePermissions: {
+      'Space.ViewMembers',
+      'Space.Update',
+      'Space.InviteMember',
+      'Space.UpdateMemberRole',
+      'Space.RemoveMember',
+      'Space.Delete',
+      'Donation.Review',
+      'Donation.Schedule',
+      'Donation.Cancel',
+      'Donation.Delete',
+    },
+  ),
+];
 
 Future<void> fill(WidgetTester tester, String label, String value) async {
   final field = find.widgetWithText(TextFormField, label);
@@ -314,26 +344,289 @@ void main() {
   test(
     'refresh completing after logout cannot overwrite a new account session',
     () async {
+      // Arrange
+      final refreshStarted = Completer<void>();
       final pending = Completer<ResponseBody>();
       final adapter = FakeAdapter((r) {
-        if (r.path.endsWith('/refresh-token')) return pending.future;
+        if (r.path.endsWith('/refresh-token')) {
+          if (!refreshStarted.isCompleted) refreshStarted.complete();
+          return pending.future;
+        }
         return r.headers['Authorization'] == 'Bearer new-user'
             ? ok(true)
             : fail(401, 'Expired');
       });
       final api = service(adapter)..setSession('old', 'old-refresh', 7);
+
+      // Act
       final oldRequest = api.get('/api/v1/user/7');
       // Install the error expectation before completing the pending refresh.
       final failed = expectLater(oldRequest, throwsA(isA<Exception>()));
-      while (!adapter.requests.any((r) => r.path.endsWith('/refresh-token'))) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      await refreshStarted.future;
       api.clearSession();
       api.setSession('new-user', 'new-user-refresh', 9);
       pending.complete(ok({...session, 'accessToken': 'old-refreshed'}));
       await failed;
       await api.get('/api/v1/user/9');
+
+      // Assert
       expect(adapter.requests.last.headers['Authorization'], 'Bearer new-user');
+    },
+  );
+
+  testWidgets(
+    'OTP resend is a disabled TextButton during countdown and boxes have semantic labels',
+    (tester) async {
+      // Arrange
+      FlutterSecureStorage.setMockInitialValues({});
+      final api = service(
+        FakeAdapter(
+          (_) => ok({
+            'id': 7,
+            'name': 'Donor',
+            'phoneNumber': '09123',
+            'roleId': 3,
+          }),
+        ),
+      );
+      Get.put(api);
+      Get.put(AuthController(AuthRepository(AuthProvider())));
+
+      // Act
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: OtpVerificationScreen(
+            destination: 'test@example.com',
+            purpose: 'REGISTER',
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // Assert
+      final resendButton = find.byType(TextButton);
+      expect(resendButton, findsOneWidget);
+      expect(tester.widget<TextButton>(resendButton).onPressed, isNull);
+      for (var i = 1; i <= 6; i++) {
+        expect(
+          find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.label == 'ကုဒ် $i / 6',
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.pump(const Duration(seconds: 61));
+    },
+  );
+
+  testWidgets('auth back buttons have Burmese tooltips', (tester) async {
+    // Arrange
+    final api = service(
+      FakeAdapter(
+        (_) =>
+            ok({'id': 7, 'name': 'Donor', 'phoneNumber': '09123', 'roleId': 3}),
+      ),
+    );
+    Get.put(api);
+    Get.put(AuthController(AuthRepository(AuthProvider())));
+
+    // Act
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Column(
+          children: [
+            Expanded(
+              child: AuthPageHeader(title: 'ခေါင်းစဉ်', onBack: () {}),
+            ),
+            const Expanded(child: ForgotPasswordPhoneScreen()),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byTooltip('နောက်သို့'), findsNWidgets(2));
+  });
+
+  testWidgets('profile theme segments wrap without truncation at 375px width', (
+    tester,
+  ) async {
+    // Arrange
+    FlutterSecureStorage.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({});
+    Get.put(await SharedPreferences.getInstance());
+    Get.put(ThemeController());
+    final api = service(
+      FakeAdapter(
+        (_) =>
+            ok({'id': 7, 'name': 'Donor', 'phoneNumber': '09123', 'roleId': 3}),
+      ),
+    );
+    Get.put(api);
+    final auth = Get.put(AuthController(AuthRepository(AuthProvider())));
+    auth.currentUser.value = donor;
+    tester.view.physicalSize = const Size(375, 812);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
+    // Act
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: ProfileScreen(repo: MobileRepository(api), auth: auth),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('အသွင်အပြင်'), 200);
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.byType(ChoiceChip), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
+  test('friendlyError maps TimeoutException to Burmese message', () {
+    // Arrange
+    final error = TimeoutException('timed out');
+
+    // Act
+    final message = friendlyError(error);
+
+    // Assert
+    expect(message, contains('အချိန်ကုန်သွားပါသည်'));
+  });
+
+  testWidgets(
+    'accessibility guidelines pass on login, donations, and profile',
+    (tester) async {
+      // Arrange
+      FlutterSecureStorage.setMockInitialValues({});
+      SharedPreferences.setMockInitialValues({});
+      Get.put(await SharedPreferences.getInstance());
+      Get.put(ThemeController());
+      final api = service(FakeAdapter((_) => ok([], pagination: pagination)));
+      Get.put(api);
+      final auth = Get.put(AuthController(AuthRepository(AuthProvider())));
+      auth.currentUser.value = donor;
+      final handle = tester.ensureSemantics();
+
+      try {
+        // Act & Assert: Login
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const MobileAuthScreen(),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        // Act & Assert: Donations
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: DonationsScreen(
+                repo: MobileRepository(api),
+                user: donor,
+                mine: mine,
+                onChanged: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+
+        // Act & Assert: Profile
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: ProfileScreen(repo: MobileRepository(api), auth: auth),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        await expectLater(tester, meetsGuideline(textContrastGuideline));
+      } finally {
+        handle.dispose();
+      }
+    },
+  );
+
+  testWidgets(
+    'monastery member with Space.ViewMembers sees members and backend roles without manage buttons',
+    (tester) async {
+      final adapter = FakeAdapter((r) {
+        if (r.path == '/api/v1/monasteries/4/permissions') {
+          return ok([
+            {'id': 8, 'name': 'Space.ViewMembers'},
+          ]);
+        }
+        if (r.path == '/api/v1/monasteries/4/roles') {
+          return ok([
+            {'id': 1, 'name': 'Owner'},
+            {'id': 5, 'name': 'Custom Steward'},
+          ]);
+        }
+        if (r.path == '/api/v1/monasteries/4/members/feed') {
+          return ok(
+            [
+              {
+                'id': 1,
+                'userId': 9,
+                'userName': 'U Pyinnya',
+                'phoneNumber': '09123456789',
+                'monasterySpaceId': 4,
+                'spaceRoleId': 5,
+                'spaceRoleName': 'Custom Steward',
+                'isOwner': false,
+              },
+            ],
+            pagination: {
+              'nextCursor': null,
+              'hasNextPage': false,
+              'pageSize': 15,
+            },
+          );
+        }
+        return ok({});
+      });
+
+      const memberMonastery = Monastery(
+        id: 4,
+        name: 'ကျောင်းတိုက်',
+        roleId: 5,
+        roleName: 'Custom Steward',
+        isOwner: false,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MonasteryDetails(
+            repo: MobileRepository(service(adapter)),
+            monastery: memberMonastery,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('U Pyinnya'), findsOneWidget);
+      expect(find.text('Custom Steward'), findsOneWidget);
+      expect(find.text('ပြင်ဆင်ရန်'), findsNothing);
+      expect(find.text('အဖွဲ့ဝင်ဖိတ်ရန်'), findsNothing);
+      expect(find.text('ကျောင်းတိုက်ဖျက်ရန်'), findsNothing);
     },
   );
 }

@@ -18,7 +18,8 @@ class ApiService extends GetxService {
   int _sessionVersion = 0;
   Future<void>? _refreshing;
   VoidCallback? onSessionExpired;
-  void Function(String newAccessToken, String newRefreshToken)? onTokenRefreshed;
+  void Function(String newAccessToken, String newRefreshToken)?
+  onTokenRefreshed;
 
   ApiService({Dio? client})
     : dio =
@@ -38,15 +39,18 @@ class ApiService extends GetxService {
         final client = HttpClient();
         client.badCertificateCallback =
             (X509Certificate cert, String host, int port) {
-          return host == 'localhost' || host == '10.0.2.2' || host == '127.0.0.1';
-        };
+              return host == 'localhost' ||
+                  host == '10.0.2.2' ||
+                  host == '127.0.0.1';
+            };
         return client;
       };
     }
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          if (_authToken != null) {
+          if (_authToken != null &&
+              !options.path.contains('/auth/refresh-token')) {
             options.headers['Authorization'] = 'Bearer $_authToken';
           }
           handler.next(options);
@@ -83,10 +87,10 @@ class ApiService extends GetxService {
         throw const ApiFailure('Session expired');
       }
       final data = envelope['data'] as Map<String, dynamic>;
-      if (version != _sessionVersion) {
+      if (version != _sessionVersion || userId == null) {
         throw const ApiFailure('Session changed.');
       }
-      setSession(data['accessToken'], data['refreshToken'], userId!);
+      setSession(data['accessToken'], data['refreshToken'], userId);
       onTokenRefreshed?.call(data['accessToken'], data['refreshToken']);
     } catch (_) {
       if (version == _sessionVersion) {

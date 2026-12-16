@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
@@ -13,11 +14,13 @@ class AuthController extends GetxController {
     this._authRepository, {
     FlutterSecureStorage? secureStorage,
     String? initialSession,
-  }) : _secureStorage = secureStorage ??
+  }) : _secureStorage =
+           secureStorage ??
            (Get.isRegistered<FlutterSecureStorage>()
                ? Get.find<FlutterSecureStorage>()
                : const FlutterSecureStorage()),
-       _initialSession = initialSession ??
+       _initialSession =
+           initialSession ??
            (Get.isRegistered<String>(tag: 'initial_session')
                ? Get.find<String>(tag: 'initial_session')
                : null);
@@ -29,12 +32,21 @@ class AuthController extends GetxController {
   final FlutterSecureStorage _secureStorage;
   final String? _initialSession;
 
-  SharedPreferences? get _prefs =>
-      Get.isRegistered<SharedPreferences>() ? Get.find<SharedPreferences>() : null;
+  SharedPreferences? get _prefs => Get.isRegistered<SharedPreferences>()
+      ? Get.find<SharedPreferences>()
+      : null;
 
   final RxBool isLoading = false.obs;
   final RxBool isOtpLoading = false.obs;
   final Rxn<UserModel> currentUser = Rxn<UserModel>();
+  Future<void> _initFuture = Future.value();
+  Future<void> _storageChain = Future.value();
+  @visibleForTesting
+  Future<void> flushStorage() async {
+    await _initFuture;
+    await _storageChain;
+  }
+
   bool get isAuthenticated => currentUser.value != null;
 
   @override
@@ -46,21 +58,27 @@ class AuthController extends GetxController {
     if (_initialSession != null) {
       _applySessionString(_initialSession);
     } else {
-      _restoreSession();
+      _initFuture = _restoreSession();
     }
 
     // 2. Automatically synchronize secure storage whenever currentUser changes.
-    ever(currentUser, (user) async {
-      try {
-        if (user != null) {
-          await _secureStorage.write(
-            key: sessionKey,
-            value: jsonEncode(user.toJson()),
-          );
-        } else {
-          await _secureStorage.delete(key: sessionKey);
+    ever(currentUser, (user) {
+      _storageChain = _storageChain.then((_) async {
+        try {
+          if (user != null) {
+            await _secureStorage.write(
+              key: sessionKey,
+              value: jsonEncode(user.toJson()),
+            );
+          } else {
+            await _secureStorage.delete(key: sessionKey);
+          }
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Session storage sync failed: ${e.runtimeType}');
+          }
         }
-      } catch (_) {}
+      });
     });
 
     // 3. Keep storage synchronized when tokens are refreshed.
@@ -77,7 +95,6 @@ class AuthController extends GetxController {
 
     // 4. Handle expired session.
     _apiService.onSessionExpired = () {
-      _secureStorage.delete(key: sessionKey);
       _prefs?.remove(sessionKey);
       currentUser.value = null;
     };
@@ -88,8 +105,10 @@ class AuthController extends GetxController {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final user = UserModel.fromJson(map);
       final userId = int.tryParse(user.id);
-      if (user.token != null && user.refreshToken != null && userId != null) {
-        _apiService.setSession(user.token!, user.refreshToken!, userId);
+      final token = user.token;
+      final refreshToken = user.refreshToken;
+      if (token != null && refreshToken != null && userId != null) {
+        _apiService.setSession(token, refreshToken, userId);
       }
       currentUser.value = user;
       return true;
@@ -181,7 +200,7 @@ class AuthController extends GetxController {
     if (identifier.isEmpty || password.isEmpty) {
       DialogHelper.showErrorSnackbar(
         title: 'Missing fields',
-        message: 'Email and password are required.',
+        message: 'Email or phone number and password are required.',
       );
       return;
     }
@@ -210,7 +229,7 @@ class AuthController extends GetxController {
     }
   }
 
-  Future<bool> signupUser() async {
+  Future<bool> signupUser({String? otp}) async {
     // Hide keyboard
     FocusManager.instance.primaryFocus?.unfocus();
     isLoading.value = true;
@@ -221,17 +240,18 @@ class AuthController extends GetxController {
     final phone = phoneController.text.trim();
     final contactPhone = contactPhoneController.text.trim();
 
-    final (failure, ok) = await _authRepository.signupUser(
+    final (failure, user) = await _authRepository.signupUser(
       phone: phone.isEmpty ? null : phone,
       username: username,
       password: password,
       email: email,
       contactPhone: contactPhone.isEmpty ? null : contactPhone,
+      otp: otp,
     );
 
     isLoading.value = false;
 
-    if (failure != null || !ok) {
+    if (failure != null || user == null) {
       DialogHelper.showErrorSnackbar(
         title: 'Signup Failed',
         message: failure?.message ?? 'Unable to create your account.',
@@ -239,14 +259,16 @@ class AuthController extends GetxController {
       return false;
     }
 
+    currentUser.value = user;
+    clearControllers();
     DialogHelper.showSuccessSnackbar(
       title: 'အကောင့်ဖွင့်ပြီးပါပြီ',
-      message: 'အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပါ။',
+      message: 'ကြိုဆိုပါသည် ${user.name}!',
     );
     return true;
   }
 
-  Future<bool> signupMonk() async {
+  Future<bool> signupMonk({String? otp}) async {
     // Hide keyboard
     FocusManager.instance.primaryFocus?.unfocus();
     isLoading.value = true;
@@ -258,18 +280,19 @@ class AuthController extends GetxController {
     final monasteryAddress = monasteryAddressController.text.trim();
     final phone = phoneController.text.trim();
 
-    final (failure, ok) = await _authRepository.signupMonk(
+    final (failure, user) = await _authRepository.signupMonk(
       phone: phone.isEmpty ? null : phone,
       username: username,
       password: password,
       monasteryName: monasteryName,
       monasteryAddress: monasteryAddress,
       email: email,
+      otp: otp,
     );
 
     isLoading.value = false;
 
-    if (failure != null || !ok) {
+    if (failure != null || user == null) {
       DialogHelper.showErrorSnackbar(
         title: 'Signup Failed',
         message: failure?.message ?? 'Unable to create your account.',
@@ -277,11 +300,20 @@ class AuthController extends GetxController {
       return false;
     }
 
+    currentUser.value = user;
+    clearControllers();
     DialogHelper.showSuccessSnackbar(
       title: 'အကောင့်ဖွင့်ပြီးပါပြီ',
-      message: 'အီးမေးလ်နှင့် စကားဝှက်ဖြင့် ဝင်ရောက်ပါ။',
+      message: 'ကြိုဆိုပါသည် ${user.name}!',
     );
     return true;
+  }
+
+  Future<bool> completeRegistration({
+    required String otp,
+    required bool isMonk,
+  }) async {
+    return isMonk ? await signupMonk(otp: otp) : await signupUser(otp: otp);
   }
 
   void logout() {
@@ -293,18 +325,19 @@ class AuthController extends GetxController {
       confirmTextColor: Colors.redAccent,
       onConfirm: () async {
         final refreshToken = currentUser.value?.refreshToken;
-        final (failure, ok) =
-            await _authRepository.logout(refreshToken: refreshToken);
+        final (failure, ok) = await _authRepository.logout(
+          refreshToken: refreshToken,
+        );
         if (failure != null || !ok) {
           DialogHelper.showErrorSnackbar(
             title: 'ထွက်၍ မရပါ',
-            message: failure?.message ??
+            message:
+                failure?.message ??
                 'အင်တာနက်လိုင်း ချိတ်ဆက်၍ မရပါ။ လိုင်းကောင်းမှ ပြန်လည်ကြိုးစားပါ။',
           );
           return;
         }
 
-        await _secureStorage.delete(key: sessionKey);
         await _prefs?.remove(sessionKey);
         _apiService.clearSession();
         currentUser.value = null;
@@ -318,20 +351,22 @@ class AuthController extends GetxController {
     );
   }
 
-  Future<bool> requestOtp({
-    required String destination,
-    String channel = 'EMAIL',
-    required String purpose,
-  }) async {
+  Future<bool> requestRegisterOtp(String destination) async {
     isOtpLoading.value = true;
-    final (failure, ok) = await _authRepository.requestOtp(
-      destination: destination,
-      channel: channel,
-      purpose: purpose,
-    );
+    final (failure, ok) = await _authRepository.requestRegisterOtp(destination);
     isOtpLoading.value = false;
 
     if (failure != null || !ok) {
+      final msg = failure?.message ?? '';
+      if (msg.toLowerCase().contains('wait before requesting another otp')) {
+        DialogHelper.showSuccessSnackbar(
+          title: 'ကုဒ် ပို့ထားပြီး ဖြစ်ပါသည်',
+          message:
+              '$destination သို့ အတည်ပြုကုဒ် ပို့ထားပြီး ဖြစ်ပါသည်။ အီးမေးလ်ထဲမှ ကုဒ်ကို ရိုက်ထည့်ပေးပါ။',
+        );
+        return true;
+      }
+
       DialogHelper.showErrorSnackbar(
         title: 'ကုဒ် ပို့မရပါ',
         message: failure?.message ?? 'အတည်ပြုကုဒ် ပေးပို့၍ မရသေးပါ။',
@@ -346,59 +381,25 @@ class AuthController extends GetxController {
     return true;
   }
 
-  Future<bool> verifyOtp({
-    required String destination,
-    String channel = 'EMAIL',
-    required String purpose,
-    required String otp,
-  }) async {
-    if (otp.isEmpty || otp.length < 6) {
-      DialogHelper.showErrorSnackbar(
-        title: 'ကုဒ် မမှန်ကန်ပါ',
-        message: 'ကျေးဇူးပြု၍ ဂဏန်း ၆ လုံးပါ အတည်ပြုကုဒ်ကို ရိုက်ထည့်ပါ။',
-      );
-      return false;
-    }
-
-    isOtpLoading.value = true;
-    final (failure, ok) = await _authRepository.verifyOtp(
-      destination: destination,
-      channel: channel,
-      purpose: purpose,
-      otp: otp,
-    );
-    isOtpLoading.value = false;
-
-    if (failure != null || !ok) {
-      DialogHelper.showErrorSnackbar(
-        title: 'အတည်ပြု မအောင်မြင်ပါ',
-        message: failure?.message ?? 'အတည်ပြုကုဒ် မှန်ကန်မှု မရှိပါ။ ပြန်လည် စစ်ဆေးပေးပါ။',
-      );
-      return false;
-    }
-
-    DialogHelper.showSuccessSnackbar(
-      title: 'အတည်ပြုပြီးပါပြီ',
-      message: 'အီးမေးလ် အတည်ပြုခြင်း အောင်မြင်ပါသည်။',
-    );
-    return true;
-  }
-
   Future<void> resendOtp({
     required String destination,
-    String channel = 'EMAIL',
     required String purpose,
   }) async {
-    final (failure, success) = await _authRepository.resendOtp(
-      destination: destination,
-      channel: channel,
-      purpose: purpose,
-    );
+    isOtpLoading.value = true;
+    final (failure, success) = purpose == 'RESET_PASSWORD'
+        ? await _authRepository.forgotPassword(destination)
+        : await _authRepository.requestRegisterOtp(destination);
+    isOtpLoading.value = false;
 
     if (failure != null || !success) {
+      final msg = failure?.message ?? '';
+      final displayMessage =
+          msg.toLowerCase().contains('wait before requesting another otp')
+          ? 'ကျေးဇူးပြု၍ ခဏစောင့်ပြီးမှ နောက်တစ်ကြိမ် ကုဒ်ပြန်တောင်းပေးပါ။'
+          : (failure?.message ?? 'လောလောဆယ် ကုဒ်ပြန်ပို့၍ မရသေးပါ။');
       DialogHelper.showErrorSnackbar(
         title: 'ပြန်ပို့ မအောင်မြင်ပါ',
-        message: failure?.message ?? 'လောလောဆယ် ကုဒ်ပြန်ပို့၍ မရသေးပါ။',
+        message: displayMessage,
       );
     } else {
       DialogHelper.showSuccessSnackbar(
@@ -527,7 +528,6 @@ class AuthController extends GetxController {
       title: 'Success',
       message: 'Password changed successfully. Please log in again.',
     );
-    await _secureStorage.delete(key: sessionKey);
     await _prefs?.remove(sessionKey);
     _apiService.clearSession();
     currentUser.value = null;

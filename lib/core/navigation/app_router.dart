@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/authentication/controllers/auth_controller.dart';
-import '../../features/authentication/screens/chagepwd_screen.dart';
+import '../../features/authentication/screens/change_pwd_screen.dart';
 import '../../features/authentication/screens/forgotpwd_screen.dart';
 import '../../features/authentication/screens/mobile_auth_screen.dart';
-import '../../features/authentication/screens/opt_screen.dart';
+import '../../features/authentication/screens/otp_screen.dart';
 import '../../features/authentication/screens/resetpwd_screen.dart';
 import '../../features/home/screens/home_screen.dart';
 import 'app_routes.dart';
@@ -53,7 +53,7 @@ class AppRouter {
           return OtpVerificationScreen(
             destination: extra?['destination'] as String? ?? '',
             purpose: extra?['purpose'] as String? ?? 'VERIFY_EMAIL',
-            channel: extra?['channel'] as String? ?? 'EMAIL',
+            isMonk: extra?['isMonk'] as bool? ?? false,
           );
         },
       ),
@@ -83,18 +83,27 @@ class AppRouter {
         name: AppRoutes.homeName,
         redirect: (_, state) => '/calendar',
       ),
-      for (final tab in [
-        'calendar',
-        'donations',
-        'monasteries',
-        'notifications',
-        'profile',
-      ])
-        GoRoute(
-          path: '/$tab',
-          builder: (_, state) =>
-              HomeScreen(key: const ValueKey('mobile-shell'), tab: tab),
-        ),
+      ShellRoute(
+        builder: (_, state, child) {
+          final loc = state.matchedLocation;
+          final tab = loc.startsWith('/') ? loc.substring(1) : loc;
+          return HomeScreen(key: const ValueKey('mobile-shell'), tab: tab);
+        },
+        routes: [
+          for (final tab in [
+            'calendar',
+            'donations',
+            'monasteries',
+            'notifications',
+            'profile',
+          ])
+            GoRoute(
+              path: '/$tab',
+              pageBuilder: (_, state) =>
+                  const NoTransitionPage(child: SizedBox.shrink()),
+            ),
+        ],
+      ),
     ],
   );
   void dispose() {

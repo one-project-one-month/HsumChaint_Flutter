@@ -2,6 +2,7 @@ import '../../../presentation/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../data/models/mobile_models.dart';
 import '../../../data/repositories/mobile_repository.dart';
 import '../../../data/services/api_service.dart';
@@ -24,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final auth = Get.find<AuthController>();
   late final repo = MobileRepository(Get.find<ApiService>());
   late Future<List<Monastery>> _mine;
+  List<DonationStatusItem> _statuses = const [];
   int _unread = 0;
   static const tabs = [
     'calendar',
@@ -36,13 +38,13 @@ class _HomeScreenState extends State<HomeScreen> {
   void initState() {
     super.initState();
     _mine = repo.allMine();
+    _loadStatuses();
     _loadUnread();
   }
 
-  @override
-  void didUpdateWidget(HomeScreen oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.tab != widget.tab) _loadUnread();
+  Future<void> _loadStatuses() async {
+    final items = await repo.fetchStatuses();
+    if (mounted) setState(() => _statuses = items);
   }
 
   Future<void> _loadUnread() async {
@@ -50,14 +52,17 @@ class _HomeScreenState extends State<HomeScreen> {
     if (user == null) return;
     try {
       var count = 0;
-      var page = 1;
+      int? cursor;
+      final userId = int.parse(user.id);
       while (true) {
-        final result = await repo.list(
-          '/api/v1/user/${user.id}/notification',
-          page: page++,
+        final result = await repo.notificationsFeed(
+          userId,
+          lastId: cursor,
+          pageSize: 50,
         );
         count += result.items.where((n) => n['isRead'] != true).length;
-        if (!result.hasNext) break;
+        if (!result.hasNextPage || result.nextCursor == null) break;
+        cursor = result.nextCursor;
       }
       if (mounted) setState(() => _unread = count);
     } catch (_) {
@@ -67,6 +72,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _refresh() {
     setState(() => _mine = repo.allMine());
+    _loadStatuses();
     _loadUnread();
   }
 
@@ -100,6 +106,7 @@ class _HomeScreenState extends State<HomeScreen> {
           repo: repo,
           user: user,
           mine: mine,
+          statuses: _statuses,
           onChanged: _loadUnread,
         ),
         'monasteries' => MonasteriesScreen(
@@ -118,6 +125,7 @@ class _HomeScreenState extends State<HomeScreen> {
           repo: repo,
           user: user,
           mine: mine,
+          statuses: _statuses,
           onChanged: _loadUnread,
         ),
       },
@@ -133,20 +141,24 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           if (wide)
             Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 8),
               child: Text(user.name, style: theme.textTheme.bodyMedium),
             ),
-          if (widget.tab == 'calendar')
-            IconButton(
-              tooltip: 'အသိပေးချက်',
-              onPressed: () => context.go('/notifications'),
-              icon: Badge(
-                isLabelVisible: _unread > 0,
-                label: Text('$_unread'),
-                child: const Icon(Icons.notifications_outlined),
+          Obx(() {
+            final themeController = Get.find<ThemeController>();
+            final isDark = themeController.isDarkMode;
+            return IconButton(
+              tooltip: isDark
+                  ? 'နေ့အလင်းသို့ ပြောင်းရန်'
+                  : 'ညမှောင်သို့ ပြောင်းရန်',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              icon: Icon(
+                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
               ),
-            ),
-          const SizedBox(width: 12),
+              onPressed: themeController.toggleTheme,
+            );
+          }),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
@@ -178,7 +190,13 @@ class _HomeScreenState extends State<HomeScreen> {
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          leading: Icon(icons[i], size: 22),
+                          leading: i == 3
+                              ? Badge(
+                                  isLabelVisible: _unread > 0,
+                                  label: Text('$_unread'),
+                                  child: Icon(icons[i], size: 22),
+                                )
+                              : Icon(icons[i], size: 22),
                           title: Text(labels[i]),
                           onTap: () => context.go('/${tabs[i]}'),
                         ),
@@ -250,7 +268,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 destinations: [
                   for (var i = 0; i < tabs.length; i++)
                     NavigationDestination(
-                      icon: Icon(icons[i]),
+                      tooltip: '',
+                      icon: i == 3
+                          ? Badge(
+                              isLabelVisible: _unread > 0,
+                              label: Text('$_unread'),
+                              child: Icon(icons[i]),
+                            )
+                          : Icon(icons[i]),
                       label: labels[i],
                     ),
                 ],

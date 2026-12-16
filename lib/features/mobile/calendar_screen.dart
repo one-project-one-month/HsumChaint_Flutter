@@ -12,12 +12,14 @@ class CalendarScreen extends StatefulWidget {
   final MobileRepository repo;
   final UserModel user;
   final List<Monastery> mine;
+  final List<DonationStatusItem> statuses;
   final VoidCallback onChanged;
   const CalendarScreen({
     super.key,
     required this.repo,
     required this.user,
     required this.mine,
+    this.statuses = const [],
     required this.onChanged,
   });
   @override
@@ -66,6 +68,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       monasteries: widget.mine,
       monasteryId: monasteryId,
       status: status,
+      statuses: widget.statuses,
     );
     if (result == null || !mounted) return;
     setState(() {
@@ -127,11 +130,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
               children: [
                 Expanded(
                   child: Text(
-                    selectedDay == null
-                        ? 'လှူဒါန်းမှုစာရင်း'
-                        : DateFormat('d MMMM').format(
-                            DateTime(month.year, month.month, selectedDay!),
-                          ),
+                    switch (selectedDay) {
+                      final day? => DateFormat(
+                        'd MMMM',
+                        'my',
+                      ).format(DateTime(month.year, month.month, day)),
+                      null => 'လှူဒါန်းမှုစာရင်း',
+                    },
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                     ),
@@ -264,17 +269,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     for (final m in widget.mine.where(
                       (m) => m.id == monasteryId,
                     ))
-                      InputChip(
-                        label: Text(m.name),
+                      RemovableFilterChip(
+                        label: m.name,
                         onDeleted: () => setState(() {
                           monasteryId = null;
                           selectedDay = null;
                           _fetch();
                         }),
                       ),
-                  if (status != null)
-                    InputChip(
-                      label: Text(donationStatuses[status!]),
+                  if (status case final activeStatus?)
+                    RemovableFilterChip(
+                      label: donationStatusLabel(activeStatus, widget.statuses),
                       onDeleted: () => setState(() {
                         status = null;
                         _fetch();
@@ -362,7 +367,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     foregroundColor: scheme.onSurface,
                   ),
                   child: Text(
-                    DateFormat('MMMM yyyy').format(month),
+                    DateFormat('MMMM yyyy', 'my').format(month),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -397,13 +402,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Row(
                     children: [
                       for (final label in [
-                        'Sun',
-                        'Mon',
-                        'Tue',
-                        'Wed',
-                        'Thu',
-                        'Fri',
-                        'Sat',
+                        'နွေ',
+                        'လာ',
+                        'ဂါ',
+                        'ဟူး',
+                        'တေး',
+                        'ကြာ',
+                        'နေ',
                       ])
                         Expanded(
                           child: Padding(
@@ -477,7 +482,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       button: true,
       selected: selected,
       label:
-          '${DateFormat.yMMMd().format(DateTime(month.year, month.month, day))} · $count လှူဒါန်းမှု',
+          '${DateFormat.yMMMd('my').format(DateTime(month.year, month.month, day))} · $count လှူဒါန်းမှု',
       excludeSemantics: true,
       onTap: () => setState(() => selectedDay = selected ? null : day),
       child: Padding(

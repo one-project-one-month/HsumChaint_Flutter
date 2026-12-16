@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/repositories/mobile_repository.dart';
 import 'common.dart';
@@ -54,7 +55,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _error = null;
     });
     try {
-      final result = await widget.repo.notificationsFeed(widget.userId, pageSize: 15);
+      final result = await widget.repo.notificationsFeed(
+        widget.userId,
+        pageSize: 15,
+      );
       if (!mounted) return;
       setState(() {
         _items.clear();
@@ -66,7 +70,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = friendlyError(e);
         _isLoadingInitial = false;
       });
     }
@@ -88,9 +92,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _hasNextPage = result.hasNextPage;
         _isLoadingMore = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingMore = false);
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 
@@ -123,9 +130,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         ),
       ),
       if (busy) const LinearProgressIndicator(),
-      Expanded(
-        child: _buildBody(context),
-      ),
+      Expanded(child: _buildBody(context)),
     ],
   );
 
@@ -146,9 +151,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               const SizedBox(height: 16),
               Text(
                 'အချက်အလက် ရယူ၍ မရသေးပါ',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
+                style: Theme.of(
+                  context,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               Text(
@@ -245,24 +250,40 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       subtitle: Text(
                         dateLabel(DateTime.tryParse(n['createdAt'] ?? '')),
                       ),
-                      onTap: busy || n['isRead'] == true
+                      onTap: busy
                           ? null
                           : () async {
-                              setState(() => busy = true);
-                              final ok = await runAction(
-                                context,
-                                () => widget.repo.notification(
-                                  n['id'],
-                                  widget.userId,
-                                ),
-                              );
+                              final router = GoRouter.maybeOf(context);
+                              if (n['isRead'] != true) {
+                                setState(() => busy = true);
+                                final ok = await runAction(
+                                  context,
+                                  () => widget.repo.notification(
+                                    n['id'],
+                                    widget.userId,
+                                  ),
+                                );
+                                if (!mounted) return;
+                                setState(() => busy = false);
+                                if (ok) {
+                                  setState(() {
+                                    n['isRead'] = true;
+                                  });
+                                  widget.onChanged();
+                                }
+                              }
                               if (!mounted) return;
-                              setState(() => busy = false);
-                              if (ok) {
-                                setState(() {
-                                  n['isRead'] = true;
-                                });
-                                widget.onChanged();
+                              final type = '${n['type'] ?? ''}'.toLowerCase();
+                              final msg = '${n['message'] ?? ''}'.toLowerCase();
+                              if (n['monasterySpaceId'] != null ||
+                                  n['invitationId'] != null ||
+                                  type.contains('monastery') ||
+                                  type.contains('invitation') ||
+                                  msg.contains('ကျောင်းတိုက်') ||
+                                  msg.contains('ဖိတ်ကြား')) {
+                                router?.go('/monasteries');
+                              } else {
+                                router?.go('/donations');
                               }
                             },
                     ),
@@ -280,10 +301,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
     setState(() => busy = true);
     final ok = await runAction(context, () async {
-      await widget.repo.call(
-        'DELETE',
-        '/api/v1/user/${widget.userId}/notification',
-      );
+      await widget.repo.clearNotifications(widget.userId);
     });
     if (!mounted) return;
     setState(() => busy = false);

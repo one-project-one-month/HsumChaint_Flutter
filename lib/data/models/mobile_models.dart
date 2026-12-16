@@ -1,23 +1,5 @@
 typedef Json = Map<String, dynamic>;
 
-class PageData<T> {
-  final List<T> items;
-  final int page, totalPages, totalCount;
-  const PageData(this.items, this.page, this.totalPages, this.totalCount);
-  bool get hasNext => page < totalPages;
-  factory PageData.fromJson(Json json, T Function(Json) parse) {
-    final pagination = Map<String, dynamic>.from(json['pagination'] ?? {});
-    return PageData(
-      (json['data'] as List? ?? [])
-          .map((e) => parse(Map<String, dynamic>.from(e)))
-          .toList(),
-      pagination['pageNumber'] ?? 1,
-      pagination['totalPages'] ?? 1,
-      pagination['totalCount'] ?? 0,
-    );
-  }
-}
-
 class CursorPageData<T> {
   final List<T> items;
   final int? nextCursor;
@@ -61,6 +43,18 @@ const donationStatuses = [
   'ပယ်ဖျက်ပြီး',
 ];
 
+String donationStatusLabel(
+  int status, [
+  List<DonationStatusItem> statuses = const [],
+]) {
+  for (final item in statuses) {
+    if (item.id == status) return item.label;
+  }
+  return status >= 0 && status < donationStatuses.length
+      ? donationStatuses[status]
+      : '—';
+}
+
 class DonationStatusItem {
   final int id;
   final String name, label;
@@ -70,30 +64,44 @@ class DonationStatusItem {
     required this.label,
   });
   factory DonationStatusItem.fromJson(Json json) => DonationStatusItem(
-    id: json['id'] is int ? json['id'] : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+    id: json['id'] is int
+        ? json['id']
+        : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
     name: json['name']?.toString() ?? '',
     label: json['label']?.toString() ?? '',
   );
 }
-const spaceRoles = {
-  1: 'ကျောင်းထိုင်ဆရာတော်',
-  2: 'စီမံခန့်ခွဲသူ',
-  3: 'စာရင်းကိုင်/တာဝန်ခံ',
-  4: 'အဖွဲ့ဝင်',
-};
+
+class SpaceRoleItem {
+  final int id;
+  final String name;
+  final String? description;
+  const SpaceRoleItem({required this.id, required this.name, this.description});
+  factory SpaceRoleItem.fromJson(Json json) => SpaceRoleItem(
+    id: json['id'] is int
+        ? json['id']
+        : int.tryParse(json['id']?.toString() ?? '0') ?? 0,
+    name: json['name']?.toString() ?? '',
+    description: json['description']?.toString(),
+  );
+}
 
 class Monastery {
   final int id;
   final String name, address, description;
   final int? roleId;
+  final String? roleName;
   final bool isOwner;
+  final Set<String> spacePermissions;
   const Monastery({
     required this.id,
     required this.name,
     this.address = '',
     this.description = '',
     this.roleId,
+    this.roleName,
     this.isOwner = false,
+    this.spacePermissions = const {},
   });
   factory Monastery.fromJson(Json json) => Monastery(
     id: json['id'],
@@ -101,12 +109,22 @@ class Monastery {
     address: json['address'] ?? '',
     description: json['description'] ?? '',
     roleId: json['currentUserRoleId'],
+    roleName: json['currentUserRoleName']?.toString(),
     isOwner: json['isOwner'] == true,
   );
+  Monastery copyWith({Set<String>? spacePermissions}) => Monastery(
+    id: id,
+    name: name,
+    address: address,
+    description: description,
+    roleId: roleId,
+    roleName: roleName,
+    isOwner: isOwner,
+    spacePermissions: spacePermissions ?? this.spacePermissions,
+  );
   bool get isMember => isOwner || roleId != null;
-  // Default space roles from backend seeds. Server rechecks every mutation.
-  bool get canManage => isOwner || roleId == 1 || roleId == 2;
-  bool get canOperate => canManage || roleId == 3;
+  bool hasSpacePermission(String permission) =>
+      spacePermissions.contains(permission);
 }
 
 class Donation {
