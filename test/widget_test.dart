@@ -1,5 +1,6 @@
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:hsum_chaint/core/navigation/app_router.dart';
+import 'package:hsum_chaint/core/theme/theme_controller.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -105,7 +106,7 @@ void main() {
       expect(user.isDonor, isTrue);
       expect(user.can('Donation.Create'), isTrue);
       expect(adapter.requests.first.data, {
-        'identifier': 'donor@example.com',
+        'email': 'donor@example.com',
         'password': 'secret',
       });
     },
@@ -267,13 +268,23 @@ void main() {
     },
   );
 
-  test('all joined monasteries are loaded across cursor pages', () async {
+  test('all joined monasteries are loaded across cursor pages and hydrated with permissions', () async {
     final adapter = FakeAdapter((r) {
+      if (r.path.endsWith('/permissions')) {
+        return ok([
+          {'id': 8, 'name': 'Space.ViewMembers', 'description': 'View members'},
+        ]);
+      }
       final lastId = r.queryParameters['lastId'];
       final id = lastId == null ? 1 : 2;
       return ok(
         [
-          {'id': id, 'monasteryName': 'Space $id', 'currentUserRoleId': 4},
+          {
+            'id': id,
+            'monasteryName': 'Space $id',
+            'currentUserRoleId': 4,
+            'currentUserRoleName': 'Viewer',
+          },
         ],
         pagination: {
           'nextCursor': lastId == null ? 1 : null,
@@ -284,8 +295,25 @@ void main() {
     });
     final spaces = await MobileRepository(service(adapter)).allMine();
     expect(spaces.map((m) => m.id), [1, 2]);
-    expect(spaces.first.canOperate, isFalse);
+    expect(spaces.first.roleName, 'Viewer');
+    expect(spaces.first.hasSpacePermission('Space.ViewMembers'), isTrue);
+    expect(spaces.first.hasSpacePermission('Donation.Review'), isFalse);
     expect(adapter.requests.first.path, '/api/v1/monasteries/mine/feed');
+  });
+
+  test('spaceRoles repository method maps backend roles', () async {
+    final adapter = FakeAdapter(
+      (_) => ok([
+        {'id': 1, 'name': 'Owner', 'description': 'Space owner'},
+        {'id': 5, 'name': 'Custom Steward', 'description': 'Custom role'},
+      ]),
+    );
+    final roles = await MobileRepository(service(adapter)).spaceRoles(10);
+    expect(roles.map((r) => (r.id, r.name)), [
+      (1, 'Owner'),
+      (5, 'Custom Steward'),
+    ]);
+    expect(adapter.requests.single.path, '/api/v1/monasteries/10/roles');
   });
 
   test(
@@ -680,6 +708,7 @@ void main() {
       Get.put<ApiService>(api);
       final repo = AuthRepository(AuthProvider());
       final controller = AuthController(repo, secureStorage: secureStorage);
+      Get.put<ThemeController>(ThemeController());
       Get.put<AuthController>(controller);
 
       expect(controller.isAuthenticated, isFalse);
@@ -693,6 +722,7 @@ void main() {
         permissions: const ['Donation.Create'],
       );
       controller.currentUser.value = testUser;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
 
       final stored = await secureStorage.read(key: AuthController.sessionKey);
       expect(stored, isNotNull);
@@ -724,6 +754,7 @@ void main() {
         'new-access-token',
         'new-refresh-token',
       );
+      await Future<void>.delayed(const Duration(milliseconds: 10));
       final updatedStored = await secureStorage.read(
         key: AuthController.sessionKey,
       );
@@ -734,6 +765,7 @@ void main() {
 
       // Test clearing session
       newController.currentUser.value = null;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
       expect(await secureStorage.read(key: AuthController.sessionKey), isNull);
     },
   );
@@ -757,16 +789,20 @@ void main() {
       Get.put<ApiService>(api);
       final repo = AuthRepository(AuthProvider());
       final controller = AuthController(repo, secureStorage: secureStorage);
+      Get.put<ThemeController>(ThemeController());
       Get.put<AuthController>(controller);
 
       await Future<void>.delayed(const Duration(milliseconds: 50));
 
       expect(controller.isAuthenticated, isTrue);
       expect(controller.currentUser.value?.id, '99');
-      expect(
-        await secureStorage.read(key: AuthController.sessionKey),
-        legacyJson,
-      );
+      final migrated = jsonDecode(
+        await secureStorage.read(key: AuthController.sessionKey) ?? '{}',
+      ) as Map<String, dynamic>;
+      expect(migrated['id'], 99);
+      expect(migrated['name'], 'Legacy User');
+      expect(migrated['accessToken'], 'legacy-token');
+      expect(migrated['refreshToken'], 'legacy-refresh');
       expect(prefs.getString(AuthController.sessionKey), isNull);
     },
   );
@@ -794,6 +830,7 @@ void main() {
         secureStorage: secureStorage,
         initialSession: initialJson,
       );
+      Get.put<ThemeController>(ThemeController());
       Get.put<AuthController>(controller);
 
       final appRouter = AppRouter(authController: controller);
@@ -828,9 +865,33 @@ void main() {
 
       expect(controller.isAuthenticated, isFalse);
       expect(controller.currentUser.value, isNull);
+      await tester.pump(const Duration(milliseconds: 10));
       expect(await secureStorage.read(key: AuthController.sessionKey), isNull);
     },
   );
+
+  test('refresh-token request omits expired Authorization header', () async {
+    var calls = 0;
+    final adapter = FakeAdapter((r) {
+      calls++;
+      if (r.path == '/api/v1/auth/refresh-token') {
+        expect(r.headers.containsKey('Authorization'), isFalse);
+        return ok({
+          'accessToken': 'new-access',
+          'refreshToken': 'new-refresh',
+        });
+      }
+      if (calls == 1) {
+        return fail(401, 'Unauthorized');
+      }
+      expect(r.headers['Authorization'], 'Bearer new-access');
+      return ok({'id': 1});
+    });
+    final api = service(adapter);
+    api.setSession('expired-access', 'refresh-1', 7);
+    final res = await api.get('/api/v1/user/7');
+    expect(res.data['data']['id'], 1);
+  });
 
   testWidgets('logout fails when network is offline and keeps session intact', (
     tester,
@@ -863,6 +924,7 @@ void main() {
       secureStorage: secureStorage,
       initialSession: initialJson,
     );
+    Get.put<ThemeController>(ThemeController());
     Get.put<AuthController>(controller);
 
     final appRouter = AppRouter(authController: controller);

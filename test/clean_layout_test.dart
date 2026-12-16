@@ -8,6 +8,8 @@ import 'package:hsum_chaint/data/repositories/auth_repository.dart';
 import 'package:hsum_chaint/features/authentication/controllers/auth_controller.dart';
 import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/core/theme/app_theme.dart';
+import 'package:hsum_chaint/core/theme/theme_controller.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hsum_chaint/data/models/user_model.dart';
 import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
@@ -167,6 +169,10 @@ void main() {
           }),
         ),
       );
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      Get.put<SharedPreferences>(prefs);
+      Get.put(ThemeController());
       final auth = Get.put(AuthController(AuthRepository(AuthProvider())));
       auth.currentUser.value = UserModel.fromJson({
         ...fixtures.session,

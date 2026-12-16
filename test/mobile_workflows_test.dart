@@ -38,7 +38,27 @@ final monk = UserModel.fromJson({
     'Donation.Delete',
   ],
 });
-const mine = [Monastery(id: 4, name: 'ကျောင်းတိုက်', roleId: 1, isOwner: true)];
+const mine = [
+  Monastery(
+    id: 4,
+    name: 'ကျောင်းတိုက်',
+    roleId: 1,
+    roleName: 'Owner',
+    isOwner: true,
+    spacePermissions: {
+      'Space.ViewMembers',
+      'Space.Update',
+      'Space.InviteMember',
+      'Space.UpdateMemberRole',
+      'Space.RemoveMember',
+      'Space.Delete',
+      'Donation.Review',
+      'Donation.Schedule',
+      'Donation.Cancel',
+      'Donation.Delete',
+    },
+  ),
+];
 
 Future<void> fill(WidgetTester tester, String label, String value) async {
   final field = find.widgetWithText(TextFormField, label);
@@ -534,6 +554,72 @@ void main() {
       } finally {
         handle.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'monastery member with Space.ViewMembers sees members and backend roles without manage buttons',
+    (tester) async {
+      final adapter = FakeAdapter((r) {
+        if (r.path == '/api/v1/monasteries/4/permissions') {
+          return ok([
+            {'id': 8, 'name': 'Space.ViewMembers'},
+          ]);
+        }
+        if (r.path == '/api/v1/monasteries/4/roles') {
+          return ok([
+            {'id': 1, 'name': 'Owner'},
+            {'id': 5, 'name': 'Custom Steward'},
+          ]);
+        }
+        if (r.path == '/api/v1/monasteries/4/members/feed') {
+          return ok(
+            [
+              {
+                'id': 1,
+                'userId': 9,
+                'userName': 'U Pyinnya',
+                'phoneNumber': '09123456789',
+                'monasterySpaceId': 4,
+                'spaceRoleId': 5,
+                'spaceRoleName': 'Custom Steward',
+                'isOwner': false,
+              },
+            ],
+            pagination: {
+              'nextCursor': null,
+              'hasNextPage': false,
+              'pageSize': 15,
+            },
+          );
+        }
+        return ok({});
+      });
+
+      const memberMonastery = Monastery(
+        id: 4,
+        name: 'ကျောင်းတိုက်',
+        roleId: 5,
+        roleName: 'Custom Steward',
+        isOwner: false,
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MonasteryDetails(
+            repo: MobileRepository(service(adapter)),
+            monastery: memberMonastery,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('U Pyinnya'), findsOneWidget);
+      expect(find.text('Custom Steward'), findsOneWidget);
+      expect(find.text('ပြင်ဆင်ရန်'), findsNothing);
+      expect(find.text('အဖွဲ့ဝင်ဖိတ်ရန်'), findsNothing);
+      expect(find.text('ကျောင်းတိုက်ဖျက်ရန်'), findsNothing);
     },
   );
 }
