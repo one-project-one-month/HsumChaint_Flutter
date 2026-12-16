@@ -95,9 +95,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingMore = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyError(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyError(e))));
     }
   }
 
@@ -301,10 +301,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
     setState(() => busy = true);
     final ok = await runAction(context, () async {
-      await widget.repo.call(
-        'DELETE',
-        '/api/v1/user/${widget.userId}/notification',
-      );
+      await widget.repo.clearNotifications(widget.userId);
     });
     if (!mounted) return;
     setState(() => busy = false);

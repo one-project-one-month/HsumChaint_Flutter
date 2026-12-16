@@ -499,11 +499,7 @@ class _DonationFormState extends State<DonationForm> {
     setState(() => busy = true);
     final ok = await runAction(context, () async {
       if (batch.isNotEmpty) {
-        await widget.repo.call(
-          'POST',
-          '/api/v1/donations/batch',
-          body: {'monasterySpaceId': monasteryId, 'donations': batch},
-        );
+        await widget.repo.createBatchDonations(monasteryId, batch);
       } else {
         await widget.repo.donate(_body(), manual: manual, recurring: recurring);
       }

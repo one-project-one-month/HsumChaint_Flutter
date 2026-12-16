@@ -36,10 +36,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   void _fetch() {
     future = Future.wait([
-      widget.repo.object('/api/v1/user/${user.id}'),
-      widget.repo.object('/api/v1/user/${user.id}/settings'),
-      if (user.isMonk)
-        widget.repo.object('/api/v1/user/${user.id}/monk-profile'),
+      widget.repo.getUserProfile(user.id),
+      widget.repo.getUserSettings(user.id),
+      if (user.isMonk) widget.repo.getMonkProfile(user.id),
     ]);
   }
 
@@ -261,7 +260,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (body == null || !mounted) return;
     await _save(() async {
       final updated = {...initial, ...body};
-      await widget.repo.call('PUT', '/api/v1/user', body: updated);
+      await widget.repo.updateUserProfile(updated);
       widget.auth.currentUser.value = UserModel.fromJson({
         ...updated,
         'accessToken': user.token,
@@ -281,11 +280,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (body == null || !mounted) return;
     await _save(() async {
-      await widget.repo.call(
-        'PATCH',
-        '/api/v1/user/${user.id}/monk-profile',
-        body: body,
-      );
+      await widget.repo.updateMonkProfile(user.id, body);
     });
   }
 
@@ -297,11 +292,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     if (body == null || !mounted) return;
     await _save(() async {
-      await widget.repo.call(
-        'PUT',
-        '/api/v1/user/${user.id}/settings',
-        body: body,
-      );
+      await widget.repo.updateUserSettings(user.id, body);
     });
   }
 }
