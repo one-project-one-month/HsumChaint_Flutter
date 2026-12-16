@@ -2,6 +2,7 @@ import '../../../presentation/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:go_router/go_router.dart';
+import '../../../core/theme/theme_controller.dart';
 import '../../../data/models/mobile_models.dart';
 import '../../../data/repositories/mobile_repository.dart';
 import '../../../data/services/api_service.dart';
@@ -136,10 +137,22 @@ class _HomeScreenState extends State<HomeScreen> {
         actions: [
           if (wide)
             Padding(
-              padding: const EdgeInsets.only(right: 12),
+              padding: const EdgeInsets.only(right: 8),
               child: Text(user.name, style: theme.textTheme.bodyMedium),
             ),
-          const SizedBox(width: 12),
+          Obx(() {
+            final themeController = Get.find<ThemeController>();
+            final isDark = themeController.isDarkMode;
+            return IconButton(
+              tooltip: isDark ? 'နေ့အလင်းသို့ ပြောင်းရန်' : 'ညမှောင်သို့ ပြောင်းရန်',
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              icon: Icon(
+                isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              ),
+              onPressed: themeController.toggleTheme,
+            );
+          }),
+          const SizedBox(width: 8),
         ],
       ),
       body: SafeArea(
