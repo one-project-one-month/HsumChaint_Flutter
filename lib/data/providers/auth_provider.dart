@@ -5,11 +5,17 @@ import '../services/api_service.dart';
 class AuthProvider {
   final ApiService _api = Get.find<ApiService>();
 
-  Future<Response<dynamic>> login(String identifier, String password) =>
-      _api.post(
-        '/api/v1/auth/login',
-        data: {'identifier': identifier, 'password': password},
-      );
+  Future<Response<dynamic>> login(String identifier, String password) {
+    final trimmed = identifier.trim();
+    final isEmail = trimmed.contains('@');
+    return _api.post(
+      '/api/v1/auth/login',
+      data: {
+        if (isEmail) 'email': trimmed else 'phoneNumber': trimmed,
+        'password': password,
+      },
+    );
+  }
 
   Future<Response<dynamic>> signupUser({
     String? phone,
