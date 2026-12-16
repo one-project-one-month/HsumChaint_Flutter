@@ -92,9 +92,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         _hasNextPage = result.hasNextPage;
         _isLoadingMore = false;
       });
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _isLoadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyError(e))),
+      );
     }
   }
 
@@ -250,7 +253,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       onTap: busy
                           ? null
                           : () async {
-                              final router = GoRouter.of(context);
+                              final router = GoRouter.maybeOf(context);
                               if (n['isRead'] != true) {
                                 setState(() => busy = true);
                                 final ok = await runAction(
@@ -278,9 +281,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   type.contains('invitation') ||
                                   msg.contains('ကျောင်းတိုက်') ||
                                   msg.contains('ဖိတ်ကြား')) {
-                                router.go('/monasteries');
+                                router?.go('/monasteries');
                               } else {
-                                router.go('/donations');
+                                router?.go('/donations');
                               }
                             },
                     ),
