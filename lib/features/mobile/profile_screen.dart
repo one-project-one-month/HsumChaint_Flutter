@@ -385,6 +385,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
           ),
         ],
       ),
+      const SizedBox(height: 16),
     ],
   );
 }
