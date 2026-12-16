@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
@@ -38,7 +39,14 @@ class AuthController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxBool isOtpLoading = false.obs;
   final Rxn<UserModel> currentUser = Rxn<UserModel>();
+  Future<void> _initFuture = Future.value();
   Future<void> _storageChain = Future.value();
+  @visibleForTesting
+  Future<void> flushStorage() async {
+    await _initFuture;
+    await _storageChain;
+  }
+
   bool get isAuthenticated => currentUser.value != null;
 
   @override
@@ -50,7 +58,7 @@ class AuthController extends GetxController {
     if (_initialSession != null) {
       _applySessionString(_initialSession);
     } else {
-      _restoreSession();
+      _initFuture = _restoreSession();
     }
 
     // 2. Automatically synchronize secure storage whenever currentUser changes.
@@ -65,7 +73,11 @@ class AuthController extends GetxController {
           } else {
             await _secureStorage.delete(key: sessionKey);
           }
-        } catch (_) {}
+        } catch (e) {
+          if (kDebugMode) {
+            debugPrint('Session storage sync failed: ${e.runtimeType}');
+          }
+        }
       });
     });
 
@@ -93,8 +105,10 @@ class AuthController extends GetxController {
       final map = jsonDecode(raw) as Map<String, dynamic>;
       final user = UserModel.fromJson(map);
       final userId = int.tryParse(user.id);
-      if (user.token != null && user.refreshToken != null && userId != null) {
-        _apiService.setSession(user.token!, user.refreshToken!, userId);
+      final token = user.token;
+      final refreshToken = user.refreshToken;
+      if (token != null && refreshToken != null && userId != null) {
+        _apiService.setSession(token, refreshToken, userId);
       }
       currentUser.value = user;
       return true;
