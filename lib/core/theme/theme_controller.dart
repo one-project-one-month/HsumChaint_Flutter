@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeController extends GetxController {
   static const preferenceKey = 'theme_mode';
-  final _mode = ThemeMode.system.obs;
+  final _mode = ThemeMode.light.obs;
   ThemeMode get themeMode => _mode.value;
   bool get isDarkMode =>
       themeMode == ThemeMode.dark ||
@@ -18,7 +18,7 @@ class ThemeController extends GetxController {
         : null;
     _mode.value = ThemeMode.values.firstWhere(
       (mode) => mode.name == stored,
-      orElse: () => ThemeMode.system,
+      orElse: () => ThemeMode.light,
     );
   }
 

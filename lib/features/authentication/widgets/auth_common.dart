@@ -29,6 +29,94 @@ BoxDecoration authTopGlowDecoration(Brightness brightness) {
   );
 }
 
+/// Layered warm saffron/amber atmospheric gradient background (Ethereal Silk)
+/// shared across authentication screens in both Light and Dark modes.
+class AuthGradientBackground extends StatelessWidget {
+  const AuthGradientBackground({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF171412) : const Color(0xFFFBF4E6),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(0.24, 0.08),
+                  radius: 0.92,
+                  colors: dark
+                      ? [
+                          const Color(0xFFEA580C).withValues(alpha: 0.36),
+                          const Color(0xFFB45309).withValues(alpha: 0.18),
+                          Colors.transparent,
+                        ]
+                      : [
+                          const Color(0xFFEA580C).withValues(alpha: 0.68),
+                          const Color(0xFFF97316).withValues(alpha: 0.42),
+                          Colors.transparent,
+                        ],
+                  stops: const [0.0, 0.42, 0.78],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.12, 0.78),
+                  radius: 1.05,
+                  colors: dark
+                      ? [
+                          const Color(0xFFD97706).withValues(alpha: 0.28),
+                          const Color(0xFF78350F).withValues(alpha: 0.14),
+                          Colors.transparent,
+                        ]
+                      : [
+                          const Color(0xFFFB923C).withValues(alpha: 0.85),
+                          const Color(0xFFFDBA74).withValues(alpha: 0.54),
+                          Colors.transparent,
+                        ],
+                  stops: const [0.0, 0.50, 0.86],
+                ),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(
+                  center: const Alignment(-0.52, -0.32),
+                  radius: 0.88,
+                  colors: dark
+                      ? [
+                          const Color(0xFFF3B66B).withValues(alpha: 0.14),
+                          Colors.transparent,
+                        ]
+                      : [
+                          const Color(0xFFFDBA74).withValues(alpha: 0.62),
+                          Colors.transparent,
+                        ],
+                  stops: const [0.0, 0.76],
+                ),
+              ),
+            ),
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
 class AuthPageScaffold extends StatelessWidget {
   const AuthPageScaffold({
     super.key,

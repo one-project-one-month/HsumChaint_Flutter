@@ -25,9 +25,9 @@ void main() {
         Get.put(await SharedPreferences.getInstance());
         final controller = Get.put(ThemeController());
         expect(controller.themeMode, switch (value) {
-          'light' => ThemeMode.light,
+          'system' => ThemeMode.system,
           'dark' => ThemeMode.dark,
-          _ => ThemeMode.system,
+          _ => ThemeMode.light,
         });
         await controller.setThemeMode(ThemeMode.dark);
         expect(Get.find<SharedPreferences>().getString('theme_mode'), 'dark');
