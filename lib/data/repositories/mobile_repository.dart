@@ -173,6 +173,21 @@ class MobileRepository {
       },
     ),
   );
+
+  Future<Donation?> upcomingDonation({int? monasteryId}) async {
+    try {
+      final res = await _call(
+        'GET',
+        '/api/v1/donations/upcoming',
+        query: {'monasterySpaceId': ?monasteryId},
+      );
+      final data = res['data'];
+      if (data is Map) return Donation.fromJson(Json.from(data));
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
   Future<void> donate(
     Json body, {
     bool manual = false,
