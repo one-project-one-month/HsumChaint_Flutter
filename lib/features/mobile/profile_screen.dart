@@ -426,7 +426,7 @@ class ThemeModeCard extends StatelessWidget {
             LayoutBuilder(
               builder: (context, constraints) {
                 final compact =
-                    constraints.maxWidth < 360 ||
+                    constraints.maxWidth < 280 ||
                     MediaQuery.textScalerOf(context).scale(14) > 20;
                 return Obx(() {
                   if (compact) {
@@ -435,29 +435,35 @@ class ThemeModeCard extends StatelessWidget {
                       runSpacing: 8,
                       children: [
                         for (final (mode, label, icon) in _options)
-                          Tooltip(
-                            message: label,
-                            child: ChoiceChip(
-                              label: Text(label),
-                              avatar: Icon(icon, size: 18),
-                              selected: controller.themeMode == mode,
-                              showCheckmark: false,
-                              onSelected: (_) =>
-                                  _select(context, controller, mode),
-                            ),
+                          ChoiceChip(
+                            label: Text(label),
+                            avatar: Icon(icon, size: 18),
+                            selected: controller.themeMode == mode,
+                            showCheckmark: false,
+                            onSelected: (_) =>
+                                _select(context, controller, mode),
                           ),
                       ],
                     );
                   }
                   return SegmentedButton<ThemeMode>(
                     showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      visualDensity: VisualDensity.compact,
+                    ),
                     segments: [
                       for (final (mode, label, icon) in _options)
                         ButtonSegment<ThemeMode>(
                           value: mode,
-                          icon: Icon(icon, size: 18),
-                          tooltip: label,
-                          label: Semantics(label: label, child: Text(label)),
+                          icon: Icon(icon, size: 16),
+                          label: Semantics(
+                            label: label,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(label, maxLines: 1),
+                            ),
+                          ),
                         ),
                     ],
                     selected: {controller.themeMode},

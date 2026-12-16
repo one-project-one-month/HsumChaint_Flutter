@@ -123,7 +123,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
             IconButton(
               tooltip: 'အားလုံးဖျက်ရန်',
-              onPressed: busy ? null : _clear,
+              onPressed: busy || _items.isEmpty ? null : _clear,
               icon: const Icon(Icons.delete_sweep_outlined),
             ),
           ],
@@ -199,14 +199,24 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 }
 
                 final n = _items[index];
+                final unread = n['isRead'] != true;
+                final theme = Theme.of(context);
+                final scheme = theme.colorScheme;
+                final dark = theme.brightness == Brightness.dark;
                 return Dismissible(
                   key: ValueKey(n['id']),
                   direction: DismissDirection.endToStart,
                   background: Container(
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.all(20),
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: const Icon(Icons.delete_outline),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      Icons.delete_outline,
+                      color: scheme.onErrorContainer,
+                    ),
                   ),
                   confirmDismiss: (_) async {
                     if (busy ||
@@ -230,26 +240,75 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     widget.onChanged();
                   },
                   child: Card(
-                    child: ListTile(
-                      leading: Icon(
-                        color: n['isRead'] == true
-                            ? Theme.of(context).colorScheme.onSurfaceVariant
-                            : Theme.of(context).colorScheme.primary,
-                        n['isRead'] == true
-                            ? Icons.notifications_none
-                            : Icons.notifications_active_outlined,
+                    color: unread
+                        ? scheme.primaryContainer.withValues(
+                            alpha: dark ? 0.28 : 0.35,
+                          )
+                        : null,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: unread
+                            ? scheme.primary.withValues(alpha: 0.40)
+                            : scheme.outlineVariant,
                       ),
-                      title: Text(
-                        n['message'] ?? '',
-                        style: TextStyle(
-                          fontWeight: n['isRead'] == true
-                              ? FontWeight.normal
-                              : FontWeight.w600,
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: unread
+                              ? scheme.primaryContainer
+                              : scheme.surfaceContainerHighest.withValues(
+                                  alpha: 0.6,
+                                ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          unread
+                              ? Icons.notifications_active_outlined
+                              : Icons.notifications_none,
+                          size: 20,
+                          color: unread
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
-                      subtitle: Text(
-                        dateLabel(DateTime.tryParse(n['createdAt'] ?? '')),
+                      title: Text(
+                        toBurmeseDigits(n['message'] ?? ''),
+                        style: TextStyle(
+                          fontWeight: unread
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                        ),
                       ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          dateLabel(DateTime.tryParse(n['createdAt'] ?? '')),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      trailing: unread
+                          ? Semantics(
+                              label: 'မဖတ်ရသေးပါ',
+                              child: Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            )
+                          : null,
                       onTap: busy
                           ? null
                           : () async {

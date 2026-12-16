@@ -280,7 +280,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  'အဖွဲ့ဝင်များ (0)',
+                  'အဖွဲ့ဝင်များ (၀)',
                   style: theme.textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.bold,
                   ),
@@ -306,7 +306,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Text(
-                      'အဖွဲ့ဝင်များ (${_members.length}${_hasNextPage ? '+' : ''})',
+                      'အဖွဲ့ဝင်များ (${burmeseNumber(_members.length)}${_hasNextPage ? '+' : ''})',
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -422,16 +422,46 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                               if (monastery.hasSpacePermission(
                                 'Space.UpdateMemberRole',
                               ))
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'role',
-                                  child: Text('တာဝန်အဆင့် ပြောင်းလဲရန်'),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.manage_accounts_outlined,
+                                        size: 18,
+                                        color: scheme.onSurface,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      const Text('တာဝန်အဆင့် ပြောင်းလဲရန်'),
+                                    ],
+                                  ),
                                 ),
+                              if (monastery.hasSpacePermission(
+                                    'Space.UpdateMemberRole',
+                                  ) &&
+                                  monastery.hasSpacePermission(
+                                    'Space.RemoveMember',
+                                  ))
+                                const PopupMenuDivider(),
                               if (monastery.hasSpacePermission(
                                 'Space.RemoveMember',
                               ))
-                                const PopupMenuItem(
+                                PopupMenuItem(
                                   value: 'remove',
-                                  child: Text('အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်'),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.person_remove_outlined,
+                                        size: 18,
+                                        color: scheme.error,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Text(
+                                        'အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်',
+                                        style: TextStyle(color: scheme.error),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                             ],
                           ),

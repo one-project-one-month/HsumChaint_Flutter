@@ -1,3 +1,4 @@
+import 'dart:ui';
 import '../../../presentation/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -97,43 +98,67 @@ class _HomeScreenState extends State<HomeScreen> {
     ];
     final theme = Theme.of(context);
     final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final useFrost = !reduceMotion && !highContrast;
+    final chromeSurface = useFrost
+        ? theme.colorScheme.surface.withValues(alpha: 0.86)
+        : theme.colorScheme.surface;
     final selected = index < 0 ? 0 : index;
     final content = LoadView(
       future: _mine,
       retry: _refresh,
-      builder: (mine) => switch (widget.tab) {
-        'donations' => DonationsScreen(
-          repo: repo,
-          user: user,
-          mine: mine,
-          statuses: _statuses,
-          onChanged: _loadUnread,
+      builder: (mine) => AnimatedSwitcher(
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 180),
+        switchInCurve: Curves.easeOutCubic,
+        child: KeyedSubtree(
+          key: ValueKey(widget.tab),
+          child: switch (widget.tab) {
+            'donations' => DonationsScreen(
+              repo: repo,
+              user: user,
+              mine: mine,
+              statuses: _statuses,
+              onChanged: _loadUnread,
+            ),
+            'monasteries' => MonasteriesScreen(
+              repo: repo,
+              user: user,
+              mine: mine,
+              onChanged: _refresh,
+            ),
+            'notifications' => NotificationsScreen(
+              repo: repo,
+              userId: int.parse(user.id),
+              onChanged: _loadUnread,
+            ),
+            'profile' => ProfileScreen(repo: repo, auth: auth),
+            _ => CalendarScreen(
+              repo: repo,
+              user: user,
+              mine: mine,
+              statuses: _statuses,
+              onChanged: _loadUnread,
+            ),
+          },
         ),
-        'monasteries' => MonasteriesScreen(
-          repo: repo,
-          user: user,
-          mine: mine,
-          onChanged: _refresh,
-        ),
-        'notifications' => NotificationsScreen(
-          repo: repo,
-          userId: int.parse(user.id),
-          onChanged: _loadUnread,
-        ),
-        'profile' => ProfileScreen(repo: repo, auth: auth),
-        _ => CalendarScreen(
-          repo: repo,
-          user: user,
-          mine: mine,
-          statuses: _statuses,
-          onChanged: _loadUnread,
-        ),
-      },
+      ),
     );
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 68,
         titleSpacing: 20,
+        backgroundColor: chromeSurface,
+        flexibleSpace: useFrost
+            ? ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: const SizedBox.expand(),
+                ),
+              )
+            : null,
         shape: Border(
           bottom: BorderSide(color: theme.colorScheme.outlineVariant),
         ),
@@ -193,7 +218,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           leading: i == 3
                               ? Badge(
                                   isLabelVisible: _unread > 0,
-                                  label: Text('$_unread'),
+                                  label: Text(toBurmeseDigits('$_unread')),
                                   child: Icon(icons[i], size: 22),
                                 )
                               : Icon(icons[i], size: 22),
@@ -245,7 +270,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 alignment: Alignment.topCenter,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    maxWidth: widget.tab == 'calendar' ? 1120 : 840,
+                    maxWidth: switch (widget.tab) {
+                      'calendar' => 1120,
+                      'donations' || 'monasteries' => 1040,
+                      _ => 840,
+                    },
                   ),
                   child: content,
                 ),
@@ -256,29 +285,39 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       bottomNavigationBar: wide
           ? null
-          : DecoratedBox(
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: theme.colorScheme.outlineVariant),
-                ),
-              ),
-              child: NavigationBar(
-                selectedIndex: selected,
-                onDestinationSelected: (value) => context.go('/${tabs[value]}'),
-                destinations: [
-                  for (var i = 0; i < tabs.length; i++)
-                    NavigationDestination(
-                      tooltip: '',
-                      icon: i == 3
-                          ? Badge(
-                              isLabelVisible: _unread > 0,
-                              label: Text('$_unread'),
-                              child: Icon(icons[i]),
-                            )
-                          : Icon(icons[i]),
-                      label: labels[i],
+          : ClipRect(
+              child: BackdropFilter(
+                filter: useFrost
+                    ? ImageFilter.blur(sigmaX: 14, sigmaY: 14)
+                    : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: chromeSurface,
+                    border: Border(
+                      top: BorderSide(color: theme.colorScheme.outlineVariant),
                     ),
-                ],
+                  ),
+                  child: NavigationBar(
+                    backgroundColor: Colors.transparent,
+                    selectedIndex: selected,
+                    onDestinationSelected: (value) =>
+                        context.go('/${tabs[value]}'),
+                    destinations: [
+                      for (var i = 0; i < tabs.length; i++)
+                        NavigationDestination(
+                          tooltip: '',
+                          icon: i == 3
+                              ? Badge(
+                                  isLabelVisible: _unread > 0,
+                                  label: Text(toBurmeseDigits('$_unread')),
+                                  child: Icon(icons[i]),
+                                )
+                              : Icon(icons[i]),
+                          label: labels[i],
+                        ),
+                    ],
+                  ),
+                ),
               ),
             ),
     );
