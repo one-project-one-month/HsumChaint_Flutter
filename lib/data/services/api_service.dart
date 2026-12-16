@@ -49,7 +49,8 @@ class ApiService extends GetxService {
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
-          if (_authToken != null) {
+          if (_authToken != null &&
+              !options.path.contains('/auth/refresh-token')) {
             options.headers['Authorization'] = 'Bearer $_authToken';
           }
           handler.next(options);

@@ -38,6 +38,7 @@ class AuthController extends GetxController {
   final RxBool isLoading = false.obs;
   final RxBool isOtpLoading = false.obs;
   final Rxn<UserModel> currentUser = Rxn<UserModel>();
+  Future<void> _storageChain = Future.value();
   bool get isAuthenticated => currentUser.value != null;
 
   @override
@@ -53,17 +54,19 @@ class AuthController extends GetxController {
     }
 
     // 2. Automatically synchronize secure storage whenever currentUser changes.
-    ever(currentUser, (user) async {
-      try {
-        if (user != null) {
-          await _secureStorage.write(
-            key: sessionKey,
-            value: jsonEncode(user.toJson()),
-          );
-        } else {
-          await _secureStorage.delete(key: sessionKey);
-        }
-      } catch (_) {}
+    ever(currentUser, (user) {
+      _storageChain = _storageChain.then((_) async {
+        try {
+          if (user != null) {
+            await _secureStorage.write(
+              key: sessionKey,
+              value: jsonEncode(user.toJson()),
+            );
+          } else {
+            await _secureStorage.delete(key: sessionKey);
+          }
+        } catch (_) {}
+      });
     });
 
     // 3. Keep storage synchronized when tokens are refreshed.
@@ -80,7 +83,6 @@ class AuthController extends GetxController {
 
     // 4. Handle expired session.
     _apiService.onSessionExpired = () {
-      _secureStorage.delete(key: sessionKey);
       _prefs?.remove(sessionKey);
       currentUser.value = null;
     };
@@ -322,7 +324,6 @@ class AuthController extends GetxController {
           return;
         }
 
-        await _secureStorage.delete(key: sessionKey);
         await _prefs?.remove(sessionKey);
         _apiService.clearSession();
         currentUser.value = null;
@@ -513,7 +514,6 @@ class AuthController extends GetxController {
       title: 'Success',
       message: 'Password changed successfully. Please log in again.',
     );
-    await _secureStorage.delete(key: sessionKey);
     await _prefs?.remove(sessionKey);
     _apiService.clearSession();
     currentUser.value = null;
