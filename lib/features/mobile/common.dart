@@ -43,9 +43,60 @@ String friendlyError(Object error) {
   return 'အချက်အလက် ရယူရာတွင် အမှားအယွင်း ဖြစ်ပွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
 }
 
-String dateLabel(DateTime? date) => date == null
-    ? 'အချိန် မသတ်မှတ်ရသေးပါ'
-    : DateFormat('dd MMM yyyy • HH:mm').format(date.toLocal());
+const _burmeseDigits = ['၀', '၁', '၂', '၃', '၄', '၅', '၆', '၇', '၈', '၉'];
+const _burmeseMonths = [
+  'ဇန်နဝါရီ',
+  'ဖေဖော်ဝါရီ',
+  'မတ်',
+  'ဧပြီ',
+  'မေ',
+  'ဇွန်',
+  'ဇူလိုင်',
+  'ဩဂုတ်',
+  'စက်တင်ဘာ',
+  'အောက်တိုဘာ',
+  'နိုဝင်ဘာ',
+  'ဒီဇင်ဘာ',
+];
+
+/// Converts ASCII digits 0-9 into Myanmar numerals ၀-၉.
+String toBurmeseDigits(String input) {
+  final buffer = StringBuffer();
+  for (var i = 0; i < input.length; i++) {
+    final code = input.codeUnitAt(i);
+    if (code >= 48 && code <= 57) {
+      buffer.write(_burmeseDigits[code - 48]);
+    } else {
+      buffer.writeCharCode(code);
+    }
+  }
+  return buffer.toString();
+}
+
+/// Formats a numeric value with grouping commas and Myanmar numerals.
+String burmeseNumber(num value) =>
+    toBurmeseDigits(NumberFormat.decimalPattern().format(value));
+
+/// Formats a month and year in full Burmese (e.g. `ဒီဇင်ဘာ ၂၀၂၆`).
+String burmeseMonthYear(DateTime date) {
+  final local = date.toLocal();
+  return '${_burmeseMonths[local.month - 1]} ${toBurmeseDigits('${local.year}')}';
+}
+
+/// Formats day and month in full Burmese (e.g. `၁၂ ဒီဇင်ဘာ`).
+String burmeseDayMonth(DateTime date) {
+  final local = date.toLocal();
+  return '${toBurmeseDigits('${local.day}')} ${_burmeseMonths[local.month - 1]}';
+}
+
+String dateLabel(DateTime? date) {
+  if (date == null) return 'အချိန် မသတ်မှတ်ရသေးပါ';
+  final local = date.toLocal();
+  final hh = local.hour.toString().padLeft(2, '0');
+  final mm = local.minute.toString().padLeft(2, '0');
+  return '${toBurmeseDigits('${local.day}')} ${_burmeseMonths[local.month - 1]} '
+      '${toBurmeseDigits('${local.year}')} • ${toBurmeseDigits('$hh:$mm')}';
+}
 
 /// Reusable Shimmer Skeleton Card matching the Card theme shape
 class ShimmerSkeletonCard extends StatelessWidget {
@@ -583,37 +634,45 @@ Future<T?> showAppBottomSheet<T>({
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (sheetContext) => SingleChildScrollView(
-    padding: EdgeInsets.fromLTRB(
-      24,
-      0,
-      24,
-      24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+  builder: (sheetContext) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          Navigator.of(sheetContext).maybePop(),
+    },
+    child: Focus(
+      autofocus: true,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          0,
+          24,
+          24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Text(
-                title,
-                style: Theme.of(
-                  sheetContext,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(sheetContext).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'ပိတ်ရန်',
+                  onPressed: () => Navigator.pop(sheetContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'ပိတ်ရန်',
-              onPressed: () => Navigator.pop(sheetContext),
-              icon: const Icon(Icons.close),
-            ),
+            const SizedBox(height: 16),
+            builder(sheetContext),
           ],
         ),
-        const SizedBox(height: 16),
-        builder(sheetContext),
-      ],
+      ),
     ),
   ),
 );
@@ -631,100 +690,112 @@ Future<(int?, int?)?> showDonationFilters(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (context, update) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          0,
-          24,
-          24 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    builder: (sheetContext) => CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(sheetContext).maybePop(),
+      },
+      child: Focus(
+        autofocus: true,
+        child: StatefulBuilder(
+          builder: (context, update) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              0,
+              24,
+              24 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    'စစ်ထုတ်ရန်',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'ပိတ်ရန်',
-                  onPressed: () => Navigator.pop(sheetContext),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            DropdownButtonFormField<int>(
-              key: ValueKey('monastery-$draftMonastery'),
-              initialValue: draftMonastery ?? -1,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'ကျောင်းတိုက်'),
-              items: [
-                DropdownMenuItem(
-                  value: -1,
-                  child: Text(scopeLabel, overflow: TextOverflow.ellipsis),
-                ),
-                for (final monastery in monasteries)
-                  DropdownMenuItem(
-                    value: monastery.id,
-                    child: Text(
-                      monastery.name,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (value) =>
-                  update(() => draftMonastery = value == -1 ? null : value),
-            ),
-            const SizedBox(height: 20),
-            DropdownButtonFormField<int>(
-              key: ValueKey('status-$draftStatus'),
-              initialValue: draftStatus ?? -1,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'အခြေအနေ'),
-              items: [
-                const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
-                if (statuses.isNotEmpty)
-                  for (final item in statuses)
-                    DropdownMenuItem(
-                      value: item.id,
-                      child: Text(item.label, overflow: TextOverflow.ellipsis),
-                    )
-                else
-                  for (var i = 0; i < donationStatuses.length; i++)
-                    DropdownMenuItem(
-                      value: i,
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        donationStatuses[i],
-                        overflow: TextOverflow.ellipsis,
+                        'စစ်ထုတ်ရန်',
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'ပိတ်ရန်',
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                DropdownButtonFormField<int>(
+                  key: ValueKey('monastery-$draftMonastery'),
+                  initialValue: draftMonastery ?? -1,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'ကျောင်းတိုက်'),
+                  items: [
+                    DropdownMenuItem(
+                      value: -1,
+                      child: Text(scopeLabel, overflow: TextOverflow.ellipsis),
+                    ),
+                    for (final monastery in monasteries)
+                      DropdownMenuItem(
+                        value: monastery.id,
+                        child: Text(
+                          monastery.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      update(() => draftMonastery = value == -1 ? null : value),
+                ),
+                const SizedBox(height: 20),
+                DropdownButtonFormField<int>(
+                  key: ValueKey('status-$draftStatus'),
+                  initialValue: draftStatus ?? -1,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'အခြေအနေ'),
+                  items: [
+                    const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
+                    if (statuses.isNotEmpty)
+                      for (final item in statuses)
+                        DropdownMenuItem(
+                          value: item.id,
+                          child: Text(
+                            item.label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )
+                    else
+                      for (var i = 0; i < donationStatuses.length; i++)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text(
+                            donationStatuses[i],
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                  ],
+                  onChanged: (value) =>
+                      update(() => draftStatus = value == -1 ? null : value),
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () =>
+                      Navigator.pop(sheetContext, (draftMonastery, draftStatus)),
+                  child: const Text('ရလဒ်များ ပြရန်'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => update(() {
+                    draftMonastery = null;
+                    draftStatus = null;
+                  }),
+                  child: const Text('စစ်ထုတ်မှုများ ရှင်းရန်'),
+                ),
               ],
-              onChanged: (value) =>
-                  update(() => draftStatus = value == -1 ? null : value),
             ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.pop(sheetContext, (draftMonastery, draftStatus)),
-              child: const Text('ရလဒ်များ ပြရန်'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => update(() {
-                draftMonastery = null;
-                draftStatus = null;
-              }),
-              child: const Text('စစ်ထုတ်မှုများ ရှင်းရန်'),
-            ),
-          ],
+          ),
         ),
       ),
     ),

@@ -15,7 +15,8 @@ abstract final class AppColors {
   // Meets WCAG 2.2 AA (>= 4.5:1) on linen (#FBF9F5) and white.
   static const textSecondaryLight = Color(0xFF5C544E);
   static const textPrimaryDark = Color(0xFFF5F5F4);
-  static const textSecondaryDark = Color(0xFFA8A29E);
+  // Meets WCAG 2.2 AA (>= 4.5:1) on dark espresso surface (#241E1A).
+  static const textSecondaryDark = Color(0xFFC4BDB7);
 }
 
 class AppTheme {
@@ -162,6 +163,20 @@ class AppTheme {
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: border),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        insetPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       ),
       dividerTheme: DividerThemeData(color: border),
     );

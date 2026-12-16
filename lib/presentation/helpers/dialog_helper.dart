@@ -1,7 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import '../../features/mobile/common.dart';
 
 class DialogHelper {
+  static String _sanitizeMessage(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) {
+      return 'အချက်အလက် ရယူရာတွင် အမှားအယွင်း ဖြစ်ပွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
+    }
+    // Never leak multi-line technical stack traces or SQL/connector exceptions.
+    if (trimmed.contains('Exception') ||
+        trimmed.contains('MySql') ||
+        trimmed.contains('StackTrace') ||
+        trimmed.contains('\n   at ')) {
+      return friendlyError(Exception(trimmed));
+    }
+    return trimmed;
+  }
   /// Show error dialog
   static void showErrorDialog({
     String title = 'Error',
@@ -110,11 +125,17 @@ class DialogHelper {
       title,
       message,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.green,
+      backgroundColor: const Color(0xFF15803D),
       colorText: Colors.white,
-      margin: const EdgeInsets.all(16),
-      borderRadius: 8,
-      icon: const Icon(Icons.check_circle, color: Colors.white),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      borderRadius: 12,
+      icon: const Icon(Icons.check_circle_outline, color: Colors.white),
+      messageText: Text(
+        message,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white),
+      ),
       duration: const Duration(seconds: 3),
     );
   }
@@ -125,16 +146,23 @@ class DialogHelper {
     required String message,
   }) {
     if (Get.testMode && Get.overlayContext == null) return;
+    final safeMessage = _sanitizeMessage(message);
     Get.snackbar(
       title,
-      message,
+      safeMessage,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: Colors.redAccent,
+      backgroundColor: const Color(0xFFB91C1C),
       colorText: Colors.white,
-      margin: const EdgeInsets.all(16),
-      borderRadius: 8,
-      icon: const Icon(Icons.error, color: Colors.white),
-      duration: const Duration(seconds: 3),
+      margin: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      borderRadius: 12,
+      icon: const Icon(Icons.error_outline, color: Colors.white),
+      messageText: Text(
+        safeMessage,
+        maxLines: 3,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(color: Colors.white),
+      ),
+      duration: const Duration(seconds: 4),
     );
   }
 }
