@@ -375,8 +375,8 @@ class _DonationCardState extends State<DonationCard> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Wrap(
-                        spacing: 8,
-                        runSpacing: 4,
+                        spacing: 12,
+                        runSpacing: 8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
@@ -390,7 +390,7 @@ class _DonationCardState extends State<DonationCard> {
                           StatusBadge(status: d.status, label: statusLabel),
                         ],
                       ),
-                      const SizedBox(height: 2),
+                      const SizedBox(height: 6),
                       Text('အလှူမှတ်တမ်း #${d.id}', style: muted),
                     ],
                   ),
