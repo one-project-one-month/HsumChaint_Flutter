@@ -1,5 +1,4 @@
 import 'package:get/get.dart';
-import 'package:hsum_chaint/presentation/screens/splash/splash_controller.dart';
 import '../../data/providers/auth_provider.dart';
 import '../../data/repositories/auth_repository.dart';
 import '../../data/services/api_service.dart';
@@ -19,6 +18,5 @@ class InitialBindings extends Bindings {
     // 3. Core Controllers
     Get.put(ThemeController(), permanent: true);
     Get.put(AuthController(Get.find<AuthRepository>()), permanent: true);
-    Get.put(SplashController(), permanent: true);
   }
 }
