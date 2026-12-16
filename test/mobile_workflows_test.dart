@@ -14,7 +14,7 @@ import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/features/authentication/controllers/auth_controller.dart';
 import 'package:hsum_chaint/features/authentication/screens/forgotpwd_screen.dart';
 import 'package:hsum_chaint/features/authentication/screens/mobile_auth_screen.dart';
-import 'package:hsum_chaint/features/authentication/screens/opt_screen.dart';
+import 'package:hsum_chaint/features/authentication/screens/otp_screen.dart';
 import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/features/mobile/donation_form.dart';
@@ -344,25 +344,32 @@ void main() {
   test(
     'refresh completing after logout cannot overwrite a new account session',
     () async {
+      // Arrange
+      final refreshStarted = Completer<void>();
       final pending = Completer<ResponseBody>();
       final adapter = FakeAdapter((r) {
-        if (r.path.endsWith('/refresh-token')) return pending.future;
+        if (r.path.endsWith('/refresh-token')) {
+          if (!refreshStarted.isCompleted) refreshStarted.complete();
+          return pending.future;
+        }
         return r.headers['Authorization'] == 'Bearer new-user'
             ? ok(true)
             : fail(401, 'Expired');
       });
       final api = service(adapter)..setSession('old', 'old-refresh', 7);
+
+      // Act
       final oldRequest = api.get('/api/v1/user/7');
       // Install the error expectation before completing the pending refresh.
       final failed = expectLater(oldRequest, throwsA(isA<Exception>()));
-      while (!adapter.requests.any((r) => r.path.endsWith('/refresh-token'))) {
-        await Future<void>.delayed(Duration.zero);
-      }
+      await refreshStarted.future;
       api.clearSession();
       api.setSession('new-user', 'new-user-refresh', 9);
       pending.complete(ok({...session, 'accessToken': 'old-refreshed'}));
       await failed;
       await api.get('/api/v1/user/9');
+
+      // Assert
       expect(adapter.requests.last.headers['Authorization'], 'Bearer new-user');
     },
   );

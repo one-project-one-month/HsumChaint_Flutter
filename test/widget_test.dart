@@ -112,33 +112,36 @@ void main() {
     },
   );
 
-  test('register uses dedicated donor and monk endpoints without roleId', () async {
-    final adapter = FakeAdapter((request) => ok(null));
-    Get.put(service(adapter));
-    final provider = AuthProvider();
-    await provider.signupUser(
-      email: 'donor@example.com',
-      phone: '09',
-      username: 'Donor',
-      password: 'secret',
-    );
-    await provider.signupMonk(
-      email: 'monk@example.com',
-      phone: '08',
-      username: 'Monk',
-      password: 'secret',
-      monasteryName: 'ကျောင်း',
-      monasteryAddress: 'ရန်ကုန်',
-    );
-    expect(adapter.requests[0].path, '/api/v1/auth/register/donor');
-    expect(adapter.requests[0].data.containsKey('roleId'), isFalse);
-    expect(adapter.requests[0].data['email'], 'donor@example.com');
-    expect(adapter.requests[1].path, '/api/v1/auth/register/monk');
-    expect(adapter.requests[1].data.containsKey('roleId'), isFalse);
-    expect(adapter.requests[1].data['email'], 'monk@example.com');
-    expect(adapter.requests[1].data['monasteryName'], 'ကျောင်း');
-    expect(adapter.requests[1].data.containsKey('monastery_name'), isFalse);
-  });
+  test(
+    'register uses dedicated donor and monk endpoints without roleId',
+    () async {
+      final adapter = FakeAdapter((request) => ok(null));
+      Get.put(service(adapter));
+      final provider = AuthProvider();
+      await provider.signupUser(
+        email: 'donor@example.com',
+        phone: '09',
+        username: 'Donor',
+        password: 'secret',
+      );
+      await provider.signupMonk(
+        email: 'monk@example.com',
+        phone: '08',
+        username: 'Monk',
+        password: 'secret',
+        monasteryName: 'ကျောင်း',
+        monasteryAddress: 'ရန်ကုန်',
+      );
+      expect(adapter.requests[0].path, '/api/v1/auth/register/donor');
+      expect(adapter.requests[0].data.containsKey('roleId'), isFalse);
+      expect(adapter.requests[0].data['email'], 'donor@example.com');
+      expect(adapter.requests[1].path, '/api/v1/auth/register/monk');
+      expect(adapter.requests[1].data.containsKey('roleId'), isFalse);
+      expect(adapter.requests[1].data['email'], 'monk@example.com');
+      expect(adapter.requests[1].data['monasteryName'], 'ကျောင်း');
+      expect(adapter.requests[1].data.containsKey('monastery_name'), isFalse);
+    },
+  );
 
   test('register with otp includes otp in payload', () async {
     final adapter = FakeAdapter((request) => ok(null));
@@ -268,38 +271,45 @@ void main() {
     },
   );
 
-  test('all joined monasteries are loaded across cursor pages and hydrated with permissions', () async {
-    final adapter = FakeAdapter((r) {
-      if (r.path.endsWith('/permissions')) {
-        return ok([
-          {'id': 8, 'name': 'Space.ViewMembers', 'description': 'View members'},
-        ]);
-      }
-      final lastId = r.queryParameters['lastId'];
-      final id = lastId == null ? 1 : 2;
-      return ok(
-        [
-          {
-            'id': id,
-            'monasteryName': 'Space $id',
-            'currentUserRoleId': 4,
-            'currentUserRoleName': 'Viewer',
+  test(
+    'all joined monasteries are loaded across cursor pages and hydrated with permissions',
+    () async {
+      final adapter = FakeAdapter((r) {
+        if (r.path.endsWith('/permissions')) {
+          return ok([
+            {
+              'id': 8,
+              'name': 'Space.ViewMembers',
+              'description': 'View members',
+            },
+          ]);
+        }
+        final lastId = r.queryParameters['lastId'];
+        final id = lastId == null ? 1 : 2;
+        return ok(
+          [
+            {
+              'id': id,
+              'monasteryName': 'Space $id',
+              'currentUserRoleId': 4,
+              'currentUserRoleName': 'Viewer',
+            },
+          ],
+          pagination: {
+            'nextCursor': lastId == null ? 1 : null,
+            'hasNextPage': lastId == null,
+            'pageSize': 50,
           },
-        ],
-        pagination: {
-          'nextCursor': lastId == null ? 1 : null,
-          'hasNextPage': lastId == null,
-          'pageSize': 50,
-        },
-      );
-    });
-    final spaces = await MobileRepository(service(adapter)).allMine();
-    expect(spaces.map((m) => m.id), [1, 2]);
-    expect(spaces.first.roleName, 'Viewer');
-    expect(spaces.first.hasSpacePermission('Space.ViewMembers'), isTrue);
-    expect(spaces.first.hasSpacePermission('Donation.Review'), isFalse);
-    expect(adapter.requests.first.path, '/api/v1/monasteries/mine/feed');
-  });
+        );
+      });
+      final spaces = await MobileRepository(service(adapter)).allMine();
+      expect(spaces.map((m) => m.id), [1, 2]);
+      expect(spaces.first.roleName, 'Viewer');
+      expect(spaces.first.hasSpacePermission('Space.ViewMembers'), isTrue);
+      expect(spaces.first.hasSpacePermission('Donation.Review'), isFalse);
+      expect(adapter.requests.first.path, '/api/v1/monasteries/mine/feed');
+    },
+  );
 
   test('spaceRoles repository method maps backend roles', () async {
     final adapter = FakeAdapter(
@@ -491,7 +501,8 @@ void main() {
         if (r.path.endsWith('/refresh-token')) {
           refreshes++;
           expect(r.data, {'userId': 7, 'refreshToken': 'old-refresh'});
-          await Future<void>.delayed(const Duration(milliseconds: 20));
+          // Arrange & Act: yield microtask so concurrent requests queue behind one refresh
+          await Future<void>.microtask(() {});
           return ok({
             ...session,
             'accessToken': 'new-access',
@@ -721,10 +732,12 @@ void main() {
         refreshToken: 'jwt-refresh-token',
         permissions: const ['Donation.Create'],
       );
+      // Act
       controller.currentUser.value = testUser;
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await controller.flushStorage();
 
       final stored = await secureStorage.read(key: AuthController.sessionKey);
+      // Assert
       expect(stored, isNotNull);
       final decoded = jsonDecode(stored!) as Map<String, dynamic>;
       expect(decoded['id'], 42);
@@ -749,12 +762,12 @@ void main() {
       expect(newController.currentUser.value?.name, 'Test Donor');
       expect(newController.currentUser.value?.token, 'jwt-access-token');
 
-      // Test token refresh updates storage
+      // Act: refresh tokens
       Get.find<ApiService>().onTokenRefreshed?.call(
         'new-access-token',
         'new-refresh-token',
       );
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await newController.flushStorage();
       final updatedStored = await secureStorage.read(
         key: AuthController.sessionKey,
       );
@@ -763,9 +776,10 @@ void main() {
       expect(updatedDecoded['accessToken'], 'new-access-token');
       expect(updatedDecoded['refreshToken'], 'new-refresh-token');
 
-      // Test clearing session
+      // Act: clear session
       newController.currentUser.value = null;
-      await Future<void>.delayed(const Duration(milliseconds: 10));
+      await newController.flushStorage();
+      // Assert
       expect(await secureStorage.read(key: AuthController.sessionKey), isNull);
     },
   );
@@ -792,13 +806,18 @@ void main() {
       Get.put<ThemeController>(ThemeController());
       Get.put<AuthController>(controller);
 
-      await Future<void>.delayed(const Duration(milliseconds: 50));
+      // Act
+      await controller.flushStorage();
 
+      // Assert
       expect(controller.isAuthenticated, isTrue);
       expect(controller.currentUser.value?.id, '99');
-      final migrated = jsonDecode(
-        await secureStorage.read(key: AuthController.sessionKey) ?? '{}',
-      ) as Map<String, dynamic>;
+      final migrated =
+          jsonDecode(
+                await secureStorage.read(key: AuthController.sessionKey) ??
+                    '{}',
+              )
+              as Map<String, dynamic>;
       expect(migrated['id'], 99);
       expect(migrated['name'], 'Legacy User');
       expect(migrated['accessToken'], 'legacy-token');
@@ -876,10 +895,7 @@ void main() {
       calls++;
       if (r.path == '/api/v1/auth/refresh-token') {
         expect(r.headers.containsKey('Authorization'), isFalse);
-        return ok({
-          'accessToken': 'new-access',
-          'refreshToken': 'new-refresh',
-        });
+        return ok({'accessToken': 'new-access', 'refreshToken': 'new-refresh'});
       }
       if (calls == 1) {
         return fail(401, 'Unauthorized');
