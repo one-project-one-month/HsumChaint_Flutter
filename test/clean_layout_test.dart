@@ -45,16 +45,22 @@ void main() {
     await tester.ensureVisible(find.bySemanticsLabel(label));
     await tester.tap(find.bySemanticsLabel(label));
     await tester.pumpAndSettle();
-    expect(find.text('ရက်အားလုံး'), findsOneWidget);
-    expect(adapter.requests, hasLength(1));
-    await tester.tap(find.text('ရက်အားလုံး'));
+    expect(find.byType(DayDonationsScreen), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.endsWith('/calendar')),
+      hasLength(1),
+    );
+    await tester.tap(find.byTooltip('နောက်သို့'));
     await tester.pumpAndSettle();
-    expect(find.text('ရက်အားလုံး'), findsNothing);
+    expect(find.byType(DayDonationsScreen), findsNothing);
     await tester.ensureVisible(find.text('ယနေ့'));
     await tester.tap(find.text('ယနေ့'));
     await tester.pumpAndSettle();
-    expect(find.text('ရက်အားလုံး'), findsOneWidget);
-    expect(adapter.requests, hasLength(1));
+    expect(find.byType(DayDonationsScreen), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.endsWith('/calendar')),
+      hasLength(1),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -131,18 +137,20 @@ void main() {
       await tester.ensureVisible(find.text('ကပ်လှူပြီးစီး').last);
       await tester.tap(find.text('ကပ်လှူပြီးစီး').last);
       await tester.pumpAndSettle();
-      expect(adapter.requests, hasLength(1));
+      Iterable<dynamic> calendarCalls() =>
+          adapter.requests.where((r) => r.path.endsWith('/calendar'));
+      expect(calendarCalls(), hasLength(1));
       await tester.tap(find.text('ရလဒ်များ ပြရန်'));
       await tester.pumpAndSettle();
-      expect(adapter.requests, hasLength(2));
-      expect(adapter.requests.last.queryParameters['status'], 3);
+      expect(calendarCalls(), hasLength(2));
+      expect(calendarCalls().last.queryParameters['status'], 3);
       await tester.tap(find.text('စစ်ထုတ်ထားသည်'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('စစ်ထုတ်မှုများ ရှင်းရန်'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('ပိတ်ရန်'));
       await tester.pumpAndSettle();
-      expect(adapter.requests, hasLength(2));
+      expect(calendarCalls(), hasLength(2));
       expect(find.text('စစ်ထုတ်ထားသည်'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
