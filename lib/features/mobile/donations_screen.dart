@@ -273,25 +273,69 @@ class _DonationsScreenState extends State<DonationsScreen> {
                 ),
               ],
             )
-          : ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: _items.length + 1,
-              itemBuilder: (context, index) {
-                if (index == _items.length) {
-                  return BottomLoadingIndicator(isLoading: _isLoadingMore);
-                }
-
-                final d = _items[index];
-                return DonationCard(
-                  key: ValueKey(d.id),
-                  donation: d,
-                  repo: widget.repo,
-                  user: widget.user,
-                  mine: widget.mine,
-                  statuses: widget.statuses,
-                  onChanged: _reload,
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final twoCols = constraints.maxWidth >= 720;
+                final rowCount = twoCols
+                    ? (_items.length / 2).ceil()
+                    : _items.length;
+                return ListView.builder(
+                  controller: _scrollController,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  itemCount: rowCount + 1,
+                  itemBuilder: (context, index) {
+                    if (index == rowCount) {
+                      return BottomLoadingIndicator(isLoading: _isLoadingMore);
+                    }
+                    if (!twoCols) {
+                      final d = _items[index];
+                      return DonationCard(
+                        key: ValueKey(d.id),
+                        donation: d,
+                        repo: widget.repo,
+                        user: widget.user,
+                        mine: widget.mine,
+                        statuses: widget.statuses,
+                        onChanged: _reload,
+                      );
+                    }
+                    final left = _items[index * 2];
+                    final rightIndex = index * 2 + 1;
+                    final right = rightIndex < _items.length
+                        ? _items[rightIndex]
+                        : null;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: DonationCard(
+                            key: ValueKey(left.id),
+                            donation: left,
+                            repo: widget.repo,
+                            user: widget.user,
+                            mine: widget.mine,
+                            statuses: widget.statuses,
+                            onChanged: _reload,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: right == null
+                              ? const SizedBox.shrink()
+                              : DonationCard(
+                                  key: ValueKey(right.id),
+                                  donation: right,
+                                  repo: widget.repo,
+                                  user: widget.user,
+                                  mine: widget.mine,
+                                  statuses: widget.statuses,
+                                  onChanged: _reload,
+                                ),
+                        ),
+                      ],
+                    );
+                  },
                 );
               },
             ),

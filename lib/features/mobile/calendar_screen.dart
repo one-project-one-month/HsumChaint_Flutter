@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:go_router/go_router.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/models/user_model.dart';
@@ -131,10 +130,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 Expanded(
                   child: Text(
                     switch (selectedDay) {
-                      final day? => DateFormat(
-                        'd MMMM',
-                        'my',
-                      ).format(DateTime(month.year, month.month, day)),
+                      final day? => burmeseDayMonth(
+                        DateTime(month.year, month.month, day),
+                      ),
                       null => 'လှူဒါန်းမှုစာရင်း',
                     },
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -150,7 +148,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               ],
             ),
             Text(
-              '${donations.length} ခု',
+              '${burmeseNumber(donations.length)} ခု',
               style: Theme.of(
                 context,
               ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -224,33 +222,56 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       )
                     : null,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 16),
               Container(
-                padding: const EdgeInsets.symmetric(vertical: 18),
-                decoration: BoxDecoration(
-                  border: Border(
-                    top: BorderSide(color: scheme.outlineVariant),
-                    bottom: BorderSide(color: scheme.outlineVariant),
-                  ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-                child: Wrap(
-                  spacing: 40,
-                  runSpacing: 16,
+                decoration: BoxDecoration(
+                  color: scheme.surface,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Row(
                   children: [
-                    _metric('ယခုလ လှူဒါန်းမှု', '${summary.count} ခု'),
-                    _metric(
-                      'စုစုပေါင်း အလှူငွေ',
-                      '${NumberFormat.decimalPattern().format(summary.amount)} ကျပ်',
-                    ),
-                    if (widget.user.isMonk)
-                      _metric(
-                        'လက်ခံရန် စောင့်ဆိုင်းဆဲ',
-                        '${summary.days.expand((d) => d['donations'] as List? ?? []).where((d) => d['status'] == 0).length} ခု',
+                    Expanded(
+                      child: _metric(
+                        'ယခုလ လှူဒါန်းမှု',
+                        '${burmeseNumber(summary.count)} ခု',
                       ),
+                    ),
+                    Container(
+                      width: 1,
+                      height: 36,
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      color: scheme.outlineVariant,
+                    ),
+                    Expanded(
+                      flex: widget.user.isMonk ? 2 : 1,
+                      child: _metric(
+                        'စုစုပေါင်း အလှူငွေ',
+                        '${burmeseNumber(summary.amount)} ကျပ်',
+                      ),
+                    ),
+                    if (widget.user.isMonk) ...[
+                      Container(
+                        width: 1,
+                        height: 36,
+                        margin: const EdgeInsets.symmetric(horizontal: 10),
+                        color: scheme.outlineVariant,
+                      ),
+                      Expanded(
+                        child: _metric(
+                          'စောင့်ဆိုင်းဆဲ',
+                          '${burmeseNumber(summary.days.expand((d) => d['donations'] as List? ?? []).where((d) => d['status'] == 0).length)} ခု',
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -312,19 +333,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _metric(String label, String value) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
     children: [
       Text(
         label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
       ),
-      const SizedBox(height: 6),
-      Text(
-        value,
-        style: Theme.of(context).textTheme.titleLarge?.copyWith(
-          fontWeight: FontWeight.bold,
-          fontFeatures: [const FontFeature.tabularFigures()],
+      const SizedBox(height: 4),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(
+          value,
+          maxLines: 1,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.bold,
+            fontFeatures: [const FontFeature.tabularFigures()],
+          ),
         ),
       ),
     ],
@@ -367,7 +396,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     foregroundColor: scheme.onSurface,
                   ),
                   child: Text(
-                    DateFormat('MMMM yyyy', 'my').format(month),
+                    burmeseMonthYear(month),
                     style: const TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -423,17 +452,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         ),
                     ],
                   ),
-                  Wrap(
-                    children: [
-                      for (var i = 0; i < ((offset + days + 6) ~/ 7) * 7; i++)
-                        SizedBox(
-                          width: width,
-                          height: cellHeight,
-                          child: i < offset || i >= offset + days
-                              ? null
-                              : _day(i - offset + 1, summary),
-                        ),
-                    ],
+                  AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    child: Wrap(
+                      key: ValueKey('${month.year}-${month.month}'),
+                      children: [
+                        for (var i = 0; i < ((offset + days + 6) ~/ 7) * 7; i++)
+                          SizedBox(
+                            width: width,
+                            height: cellHeight,
+                            child: i < offset || i >= offset + days
+                                ? null
+                                : _day(i - offset + 1, summary),
+                          ),
+                      ],
+                    ),
                   ),
                 ],
               );
@@ -482,7 +517,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       button: true,
       selected: selected,
       label:
-          '${DateFormat.yMMMd('my').format(DateTime(month.year, month.month, day))} · $count လှူဒါန်းမှု',
+          '${burmeseDayMonth(DateTime(month.year, month.month, day))} · ${burmeseNumber(count)} လှူဒါန်းမှု',
       excludeSemantics: true,
       onTap: () => setState(() => selectedDay = selected ? null : day),
       child: Padding(
@@ -502,7 +537,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  '$day',
+                  toBurmeseDigits('$day'),
                   style: TextStyle(
                     color: selected ? scheme.onPrimary : scheme.onSurface,
                     fontWeight: selected || isToday

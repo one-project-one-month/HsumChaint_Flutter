@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/mobile_repository.dart';
@@ -37,26 +36,32 @@ class _DonationCardState extends State<DonationCard> {
         monastery?.hasSpacePermission('Donation.Schedule') == true;
     final canCancel = monastery?.hasSpacePermission('Donation.Cancel') == true;
     final canDelete = monastery?.hasSpacePermission('Donation.Delete') == true;
-    final actions = <String, String>{
-      'detail': 'အသေးစိတ်',
+    final primaryActions = <(String, String, IconData)>[
+      ('detail', 'အသေးစိတ်', Icons.visibility_outlined),
+      if (canReview && widget.user.can('Donation.Review') && d.status == 0)
+        ('review', 'လက်ခံ / ငြင်းပယ်', Icons.fact_check_outlined),
+      if (canSchedule &&
+          widget.user.can('Donation.Schedule') &&
+          (d.status == 0 || d.status == 1))
+        ('schedule', 'အချိန်သတ်မှတ်ရန်', Icons.schedule_outlined),
+      if (canSchedule &&
+          widget.user.can('Donation.Schedule') &&
+          (d.status == 1 || d.status == 2))
+        ('complete', 'ကပ်လှူပြီးစီး', Icons.check_circle_outline),
       if ((canReview || canSchedule) &&
           (widget.user.can('Donation.Review') ||
               widget.user.can('Donation.Schedule')) &&
           d.status != 3)
-        'status': 'အခြေအနေ ပြောင်းရန်',
-      if (canReview && widget.user.can('Donation.Review') && d.isActive)
-        'review': 'လက်ခံ / ငြင်းပယ်',
-      if (canSchedule && widget.user.can('Donation.Schedule') && d.isActive)
-        'schedule': 'အချိန်သတ်မှတ်ရန်',
-      if (canSchedule && widget.user.can('Donation.Schedule') && d.isActive)
-        'complete': 'ကပ်လှူပြီးစီး',
+        ('status', 'အခြေအနေ ပြောင်းရန်', Icons.sync_alt_outlined),
+    ];
+    final destructiveActions = <(String, String, IconData)>[
       if ((canCancel || d.donorId?.toString() == widget.user.id) &&
           widget.user.can('Donation.Cancel') &&
           d.isActive)
-        'cancel': 'ပယ်ဖျက်ရန်',
+        ('cancel', 'ပယ်ဖျက်ရန်', Icons.cancel_outlined),
       if (canDelete && widget.user.can('Donation.Delete') && d.status != 3)
-        'delete': 'ဖျက်ရန်',
-    };
+        ('delete', 'ဖျက်ရန်', Icons.delete_outline),
+    ];
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final statusLabel = donationStatusLabel(d.status, widget.statuses);
@@ -111,7 +116,10 @@ class _DonationCardState extends State<DonationCard> {
                         ],
                       ),
                       const SizedBox(height: 6),
-                      Text('အလှူမှတ်တမ်း #${d.id}', style: muted),
+                      Text(
+                        'အလှူမှတ်တမ်း #${toBurmeseDigits('${d.id}')}',
+                        style: muted,
+                      ),
                     ],
                   ),
                 ),
@@ -138,14 +146,35 @@ class _DonationCardState extends State<DonationCard> {
                         Icons.more_horiz,
                         color: scheme.onSurfaceVariant,
                       ),
-                      itemBuilder: (_) => actions.entries
-                          .map(
-                            (e) => PopupMenuItem(
-                              value: e.key,
-                              child: Text(e.value),
+                      itemBuilder: (_) => [
+                        for (final (key, label, icon) in primaryActions)
+                          PopupMenuItem(
+                            value: key,
+                            child: Row(
+                              children: [
+                                Icon(icon, size: 18, color: scheme.onSurface),
+                                const SizedBox(width: 10),
+                                Text(label),
+                              ],
                             ),
-                          )
-                          .toList(),
+                          ),
+                        if (destructiveActions.isNotEmpty)
+                          const PopupMenuDivider(),
+                        for (final (key, label, icon) in destructiveActions)
+                          PopupMenuItem(
+                            value: key,
+                            child: Row(
+                              children: [
+                                Icon(icon, size: 18, color: scheme.error),
+                                const SizedBox(width: 10),
+                                Text(
+                                  label,
+                                  style: TextStyle(color: scheme.error),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ),
               ],
@@ -156,7 +185,7 @@ class _DonationCardState extends State<DonationCard> {
                 TextSpan(
                   children: [
                     TextSpan(
-                      text: NumberFormat.decimalPattern().format(d.amount),
+                      text: burmeseNumber(d.amount!),
                       style: theme.textTheme.headlineSmall?.copyWith(
                         fontWeight: FontWeight.bold,
                         fontFeatures: [const FontFeature.tabularFigures()],
@@ -202,7 +231,8 @@ class _DonationCardState extends State<DonationCard> {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    monastery?.name ?? 'ကျောင်းတိုက် အမှတ်စဉ် ${d.monasteryId}',
+                    monastery?.name ??
+                        'ကျောင်းတိုက် အမှတ်စဉ် ${toBurmeseDigits('${d.monasteryId}')}',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
@@ -224,7 +254,7 @@ class _DonationCardState extends State<DonationCard> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'အရေအတွက်: ${NumberFormat.decimalPattern().format(d.quantity)}',
+                        'အရေအတွက်: ${burmeseNumber(d.quantity!)}',
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -256,10 +286,60 @@ class _DonationCardState extends State<DonationCard> {
                   style: muted,
                 ),
               ),
+            if (d.status == 0 &&
+                canReview &&
+                widget.user.can('Donation.Review')) ...[
+              const SizedBox(height: 14),
+              Divider(height: 1, color: scheme.outlineVariant),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: scheme.error,
+                        side: BorderSide(
+                          color: scheme.error.withValues(alpha: 0.55),
+                        ),
+                      ),
+                      onPressed: busy ? null : () => _action('review'),
+                      icon: const Icon(Icons.close, size: 18),
+                      label: const Text('ငြင်းပယ်မည်'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: TactileFeedbackWrapper(
+                      enabled: !busy,
+                      child: FilledButton.icon(
+                        onPressed: busy ? null : _quickAccept,
+                        icon: const Icon(Icons.check, size: 18),
+                        label: const Text('လက်ခံမည်'),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
+  }
+
+  Future<void> _quickAccept() async {
+    setState(() => busy = true);
+    final ok = await runAction(
+      context,
+      () => widget.repo.donationAction(
+        widget.donation.id,
+        'review',
+        body: {'status': 1, 'note': ''},
+      ),
+    );
+    if (!mounted) return;
+    setState(() => busy = false);
+    if (ok) widget.onChanged();
   }
 
   Widget _scheduleLine(IconData icon, String text) => Row(
@@ -289,44 +369,19 @@ class _DonationCardState extends State<DonationCard> {
     final d = widget.donation;
     Json? body;
     if (action == 'detail') {
-      await showDialog<void>(
+      await showAppBottomSheet<void>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: Text('အလှူမှတ်တမ်း အမှတ် ${d.id}'),
-          content: SizedBox(
-            width: 400,
-            height: 340,
-            child: LoadView(
-              future: widget.repo.getDonation(d.id),
-              retry: () {
-                Navigator.pop(context);
-                _action('detail');
-              },
-              builder: (json) {
-                final detail = Donation.fromJson(json);
-                return SingleChildScrollView(
-                  child: Text(
-                    [
-                      detail.typeLabel,
-                      detail.statusLabel,
-                      detail.donorName,
-                      detail.customType,
-                      detail.note,
-                      'ကြိုယူ: ${dateLabel(detail.pickup)}',
-                      'ပြန်ပို့: ${dateLabel(detail.dropoff)}',
-                      'ပြီးစီး: ${dateLabel(detail.completed)}',
-                    ].where((s) => s.isNotEmpty).join('\n\n'),
-                  ),
-                );
-              },
-            ),
+        title: 'အလှူမှတ်တမ်း #${toBurmeseDigits('${d.id}')}',
+        builder: (sheetContext) => LoadView(
+          future: widget.repo.getDonation(d.id),
+          retry: () {
+            Navigator.pop(sheetContext);
+            _action('detail');
+          },
+          builder: (json) => _DonationDetailContent(
+            detail: Donation.fromJson(json),
+            statuses: widget.statuses,
           ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('ပိတ်ရန်'),
-            ),
-          ],
         ),
       );
       return;
@@ -533,4 +588,250 @@ class _UpdateStatusSheetState extends State<_UpdateStatusSheet> {
       ),
     ],
   );
+}
+
+class _DonationDetailContent extends StatelessWidget {
+  final Donation detail;
+  final List<DonationStatusItem> statuses;
+  const _DonationDetailContent({required this.detail, required this.statuses});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final statusLabel = donationStatusLabel(detail.status, statuses);
+    final title = detail.type == 5 && detail.customType.isNotEmpty
+        ? detail.customType
+        : detail.typeLabel;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            StatusBadge(status: detail.status, label: statusLabel),
+          ],
+        ),
+        const SizedBox(height: 16),
+        _DonationTimeline(status: detail.status),
+        const SizedBox(height: 18),
+        Divider(height: 1, color: scheme.outlineVariant),
+        const SizedBox(height: 14),
+        if (detail.donorName.isNotEmpty)
+          _row(context, Icons.person_outline, 'အလှူရှင်', detail.donorName),
+        if (detail.amount != null)
+          _row(
+            context,
+            Icons.payments_outlined,
+            'အလှူငွေ',
+            '${burmeseNumber(detail.amount!)} ကျပ်',
+          ),
+        if (detail.quantity != null)
+          _row(
+            context,
+            Icons.inventory_2_outlined,
+            'အရေအတွက်',
+            burmeseNumber(detail.quantity!),
+          ),
+        _row(context, Icons.north_east, 'ကြိုယူချိန်', dateLabel(detail.pickup)),
+        _row(
+          context,
+          Icons.south_west,
+          'ပြန်ပို့ချိန်',
+          dateLabel(detail.dropoff),
+        ),
+        if (detail.completed != null)
+          _row(
+            context,
+            Icons.check_circle_outline,
+            'ပြီးစီးချိန်',
+            dateLabel(detail.completed),
+          ),
+        if (detail.note.isNotEmpty)
+          _row(context, Icons.notes_outlined, 'မှတ်ချက်', detail.note),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(value, style: theme.textTheme.bodyMedium),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DonationTimeline extends StatelessWidget {
+  final int status;
+  const _DonationTimeline({required this.status});
+
+  static const _steps = [
+    'စောင့်ဆိုင်းဆဲ',
+    'လက်ခံပြီး',
+    'အချိန်သတ်မှတ်ပြီး',
+    'ကပ်လှူပြီးစီး',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    if (status == 4 || status == 5) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: scheme.errorContainer.withValues(alpha: 0.65),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              status == 4 ? Icons.block_outlined : Icons.cancel_outlined,
+              size: 20,
+              color: scheme.onErrorContainer,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                status == 4
+                    ? 'ဤအလှူမှတ်တမ်းကို ငြင်းပယ်ထားပါသည်။'
+                    : 'ဤအလှူမှတ်တမ်းကို ပယ်ဖျက်ထားပါသည်။',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: scheme.onErrorContainer,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final currentStep = status.clamp(0, _steps.length - 1);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < _steps.length; i++)
+          Expanded(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 2,
+                        color: i == 0
+                            ? Colors.transparent
+                            : (i <= currentStep
+                                  ? scheme.primary
+                                  : scheme.outlineVariant),
+                      ),
+                    ),
+                    Container(
+                      width: 24,
+                      height: 24,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i <= currentStep
+                            ? scheme.primary
+                            : scheme.surface,
+                        border: Border.all(
+                          color: i <= currentStep
+                              ? scheme.primary
+                              : scheme.outlineVariant,
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Center(
+                        child: i < currentStep
+                            ? Icon(
+                                Icons.check,
+                                size: 14,
+                                color: scheme.onPrimary,
+                              )
+                            : Text(
+                                toBurmeseDigits('${i + 1}'),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: i == currentStep
+                                      ? scheme.onPrimary
+                                      : scheme.onSurfaceVariant,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                      ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        height: 2,
+                        color: i == _steps.length - 1
+                            ? Colors.transparent
+                            : (i < currentStep
+                                  ? scheme.primary
+                                  : scheme.outlineVariant),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  _steps[i],
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: i <= currentStep
+                        ? scheme.onSurface
+                        : scheme.onSurfaceVariant,
+                    fontWeight: i == currentStep
+                        ? FontWeight.w700
+                        : FontWeight.normal,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }

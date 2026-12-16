@@ -1,6 +1,5 @@
 import '../../presentation/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/mobile_repository.dart';
@@ -161,25 +160,54 @@ class _DonationFormState extends State<DonationForm> {
                         'ကျောင်းတိုက်များ စာမျက်နှာမှ ကျောင်းတိုက်ရွေးပြီး လှူဒါန်းနိုင်ပါသည်။',
                       ),
                     ),
-                  if (canManual)
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('တိုက်ရိုက် အလှူစာရင်းသွင်းမည်'),
-                      subtitle: const Text('အလှူရှင်ကိုယ်စား မှတ်တမ်းတင်ရန်'),
-                      value: manual,
-                      onChanged: busy || batch.isNotEmpty
-                          ? null
-                          : (v) => setState(() => manual = v),
+                  const SizedBox(height: 16),
+                  Material(
+                    color: Theme.of(context).colorScheme.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(
+                        color: Theme.of(context).colorScheme.outlineVariant,
+                      ),
                     ),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('လစဉ် ပုံမှန်လှူဒါန်းမည်'),
-                    value: recurring,
-                    onChanged: busy || batch.isNotEmpty
-                        ? null
-                        : (v) => setState(() => recurring = v),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (canManual) ...[
+                          SwitchListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 2,
+                            ),
+                            title: const Text('တိုက်ရိုက် အလှူစာရင်းသွင်းမည်'),
+                            subtitle: const Text(
+                              'အလှူရှင်ကိုယ်စား မှတ်တမ်းတင်ရန်',
+                            ),
+                            value: manual,
+                            onChanged: busy || batch.isNotEmpty
+                                ? null
+                                : (v) => setState(() => manual = v),
+                          ),
+                          Divider(
+                            height: 1,
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ],
+                        SwitchListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 2,
+                          ),
+                          title: const Text('လစဉ် ပုံမှန်လှူဒါန်းမည်'),
+                          value: recurring,
+                          onChanged: busy || batch.isNotEmpty
+                              ? null
+                              : (v) => setState(() => recurring = v),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   const Text(
                     'လှူဖွယ်အမျိုးအစား',
                     style: TextStyle(fontWeight: FontWeight.bold),
@@ -243,7 +271,7 @@ class _DonationFormState extends State<DonationForm> {
                     ListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text('စတင်မည့်လ'),
-                      subtitle: Text(DateFormat('MMM yyyy').format(start)),
+                      subtitle: Text(burmeseMonthYear(start)),
                       trailing: const Icon(Icons.calendar_month),
                       onTap: busy
                           ? null
@@ -259,6 +287,7 @@ class _DonationFormState extends State<DonationForm> {
                               }
                             },
                     ),
+                    const SizedBox(height: 12),
                     _field(
                       'လစဉ် ရက် (၁–၃၁)',
                       day,
@@ -329,7 +358,7 @@ class _DonationFormState extends State<DonationForm> {
                     for (var i = 0; i < batch.length; i++)
                       ListTile(
                         title: Text(
-                          '${i + 1}. ${batch[i]['donorName'] ?? batch[i]['donorId']}',
+                          '${toBurmeseDigits('${i + 1}')}. ${batch[i]['donorName'] ?? batch[i]['donorId']}',
                         ),
                         trailing: IconButton(
                           tooltip: 'စာရင်းမှ ဖယ်ရန်',
@@ -340,23 +369,51 @@ class _DonationFormState extends State<DonationForm> {
                         ),
                       ),
                   ],
-                  const SizedBox(height: 20),
-                  FilledButton(
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+    bottomNavigationBar: DecoratedBox(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(
+          top: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+        ),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Center(
+            heightFactor: 1,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: SizedBox(
+                width: double.infinity,
+                child: TactileFeedbackWrapper(
+                  enabled: !busy,
+                  child: FilledButton(
                     onPressed: busy ? null : _save,
                     child: busy
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.2,
+                              color: Theme.of(context).colorScheme.onPrimary,
+                            ),
                           )
                         : Text(
                             batch.isNotEmpty
-                                ? 'အစုလိုက် ${batch.length} ခု တင်သွင်းရန်'
+                                ? 'အစုလိုက် ${burmeseNumber(batch.length)} ခု တင်သွင်းရန်'
                                 : 'တင်သွင်းရန်',
                           ),
                   ),
-                  const SizedBox(height: 24),
-                ],
+                ),
               ),
             ),
           ),
