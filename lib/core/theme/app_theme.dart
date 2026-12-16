@@ -12,8 +12,8 @@ abstract final class AppColors {
   static const borderLight = Color(0xFFEFE6DC);
   static const borderDark = Color(0xFF3D332A);
   static const textPrimaryLight = Color(0xFF1C1917);
-  // Slightly deeper than the reference to meet AA on linen and white.
-  static const textSecondaryLight = Color(0xFF706862);
+  // Meets WCAG 2.2 AA (>= 4.5:1) on linen (#FBF9F5) and white.
+  static const textSecondaryLight = Color(0xFF5C544E);
   static const textPrimaryDark = Color(0xFFF5F5F4);
   static const textSecondaryDark = Color(0xFFA8A29E);
 }
