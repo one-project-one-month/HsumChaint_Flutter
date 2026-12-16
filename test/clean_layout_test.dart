@@ -205,8 +205,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.byType(NavigationDestination),
-          size.width >= 1000 ? findsNothing : findsNWidgets(5),
+          find.byType(NotchedBottomNavItem),
+          size.width >= 1000 ? findsNothing : findsNWidgets(4),
         );
         if (size.width >= 1000) expect(find.byType(ListTile), findsNWidgets(5));
         expect(tester.takeException(), isNull);

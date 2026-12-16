@@ -17,6 +17,7 @@ import 'package:hsum_chaint/data/repositories/auth_repository.dart';
 import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/data/services/api_service.dart';
 import 'package:hsum_chaint/features/authentication/controllers/auth_controller.dart';
+import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/features/mobile/donation_form.dart';
 import 'package:hsum_chaint/features/mobile/donations_screen.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
@@ -607,7 +608,7 @@ void main() {
     });
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.byType(NotchedBottomNavItem), findsNWidgets(4));
     expect(find.byType(Badge), findsOneWidget);
     expect(find.text('ဆွမ်းပြက္ခဒိန်'), findsOneWidget);
     await tester.tap(find.text('လှူဒါန်းမှု'));
