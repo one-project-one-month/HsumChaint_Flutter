@@ -515,22 +515,11 @@ class RemovableFilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => InputChip(
-    label: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-        IconButton(
-          tooltip: 'စစ်ထုတ်မှု ဖယ်ရန်',
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          padding: EdgeInsets.zero,
-          visualDensity: VisualDensity.compact,
-          icon: const Icon(Icons.close, size: 18),
-          onPressed: onDeleted,
-        ),
-      ],
-    ),
-    labelPadding: const EdgeInsets.only(left: 12),
-    padding: EdgeInsets.zero,
+    label: Text(label, overflow: TextOverflow.ellipsis),
+    onDeleted: onDeleted,
+    deleteIcon: const Icon(Icons.close, size: 18),
+    deleteButtonTooltipMessage: 'စစ်ထုတ်မှု ဖယ်ရန်',
+    materialTapTargetSize: MaterialTapTargetSize.padded,
   );
 }
 
