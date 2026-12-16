@@ -76,11 +76,7 @@ class SpaceRoleItem {
   final int id;
   final String name;
   final String? description;
-  const SpaceRoleItem({
-    required this.id,
-    required this.name,
-    this.description,
-  });
+  const SpaceRoleItem({required this.id, required this.name, this.description});
   factory SpaceRoleItem.fromJson(Json json) => SpaceRoleItem(
     id: json['id'] is int
         ? json['id']

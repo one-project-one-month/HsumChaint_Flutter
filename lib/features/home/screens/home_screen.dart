@@ -148,7 +148,9 @@ class _HomeScreenState extends State<HomeScreen> {
             final themeController = Get.find<ThemeController>();
             final isDark = themeController.isDarkMode;
             return IconButton(
-              tooltip: isDark ? 'နေ့အလင်းသို့ ပြောင်းရန်' : 'ညမှောင်သို့ ပြောင်းရန်',
+              tooltip: isDark
+                  ? 'နေ့အလင်းသို့ ပြောင်းရန်'
+                  : 'ညမှောင်သို့ ပြောင်းရန်',
               constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               icon: Icon(
                 isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,

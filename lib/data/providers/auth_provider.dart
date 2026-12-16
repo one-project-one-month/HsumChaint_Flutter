@@ -65,10 +65,8 @@ class AuthProvider {
     data: {'destination': destination},
   );
 
-  Future<Response<dynamic>> forgotPassword(String email) => _api.post(
-    '/api/v1/auth/forgot-password',
-    data: {'destination': email},
-  );
+  Future<Response<dynamic>> forgotPassword(String email) =>
+      _api.post('/api/v1/auth/forgot-password', data: {'destination': email});
 
   Future<Response<dynamic>> resetPassword({
     required String email,
