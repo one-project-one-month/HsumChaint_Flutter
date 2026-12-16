@@ -173,14 +173,53 @@ class Donation {
   bool get isActive => status != 3 && status != 4 && status != 5;
 }
 
+class MonasteryBreakdown {
+  final int monasterySpaceId;
+  final String monasteryName;
+  final int completedCount;
+  final num completedAmount;
+  const MonasteryBreakdown({
+    required this.monasterySpaceId,
+    required this.monasteryName,
+    required this.completedCount,
+    required this.completedAmount,
+  });
+  factory MonasteryBreakdown.fromJson(Json json) => MonasteryBreakdown(
+    monasterySpaceId: json['monasterySpaceId'] ?? 0,
+    monasteryName: json['monasteryName'] ?? '',
+    completedCount: json['completedDonationsCount'] ?? 0,
+    completedAmount: json['completedAmount'] ?? 0,
+  );
+}
+
 class CalendarSummary {
   final int count;
   final num amount;
   final List<Json> days;
-  const CalendarSummary(this.count, this.amount, this.days);
-  factory CalendarSummary.fromJson(Json json) => CalendarSummary(
-    json['totalDonationsCount'] ?? 0,
-    json['totalAmount'] ?? 0,
-    (json['days'] as List? ?? []).map((e) => Json.from(e)).toList(),
-  );
+  final int completedCount;
+  final List<MonasteryBreakdown> monasteryBreakdown;
+  const CalendarSummary(
+    this.count,
+    this.amount,
+    this.days, {
+    this.completedCount = 0,
+    this.monasteryBreakdown = const [],
+  });
+  factory CalendarSummary.fromJson(Json json) {
+    final days = (json['days'] as List? ?? []).map((e) => Json.from(e)).toList();
+    final rawCompleted = json['completedDonationsCount'];
+    final fallbackCompleted = days
+        .expand((d) => d['donations'] as List? ?? [])
+        .where((d) => d['status'] == 3)
+        .length;
+    return CalendarSummary(
+      json['totalDonationsCount'] ?? 0,
+      json['totalAmount'] ?? 0,
+      days,
+      completedCount: rawCompleted is int ? rawCompleted : fallbackCompleted,
+      monasteryBreakdown: (json['monasteryBreakdown'] as List? ?? [])
+          .map((e) => MonasteryBreakdown.fromJson(Json.from(e)))
+          .toList(),
+    );
+  }
 }

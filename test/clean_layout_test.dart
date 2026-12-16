@@ -130,7 +130,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('စစ်ထုတ်ရန်'));
+      await tester.tap(find.text('ကျောင်းတိုက်များ'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('အားလုံး'));
       await tester.pumpAndSettle();
