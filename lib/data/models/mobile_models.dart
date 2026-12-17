@@ -34,6 +34,17 @@ const donationTypes = [
   'လှူဖွယ်ဝတ္ထု',
   'အခြား',
 ];
+
+/// Donation status IDs. Must match the backend's DonationStatus enum.
+abstract final class DonationStatus {
+  static const pendingReview = 0;
+  static const accepted = 1;
+  static const scheduled = 2;
+  static const completed = 3;
+  static const rejected = 4;
+  static const cancelled = 5;
+}
+
 const donationStatuses = [
   'စောင့်ဆိုင်းဆဲ',
   'လက်ခံပြီး',
@@ -167,10 +178,10 @@ class Donation {
   );
   String get typeLabel =>
       type >= 0 && type < donationTypes.length ? donationTypes[type] : 'အခြား';
-  String get statusLabel => status >= 0 && status < donationStatuses.length
-      ? donationStatuses[status]
-      : '—';
-  bool get isActive => status != 3 && status != 4 && status != 5;
+  bool get isActive =>
+      status != DonationStatus.completed &&
+      status != DonationStatus.rejected &&
+      status != DonationStatus.cancelled;
 }
 
 class MonasteryBreakdown {
@@ -206,11 +217,13 @@ class CalendarSummary {
     this.monasteryBreakdown = const [],
   });
   factory CalendarSummary.fromJson(Json json) {
-    final days = (json['days'] as List? ?? []).map((e) => Json.from(e)).toList();
+    final days = (json['days'] as List? ?? [])
+        .map((e) => Json.from(e))
+        .toList();
     final rawCompleted = json['completedDonationsCount'];
     final fallbackCompleted = days
         .expand((d) => d['donations'] as List? ?? [])
-        .where((d) => d['status'] == 3)
+        .where((d) => d['status'] == DonationStatus.completed)
         .length;
     return CalendarSummary(
       json['totalDonationsCount'] ?? 0,

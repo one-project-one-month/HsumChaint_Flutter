@@ -513,6 +513,18 @@ const statusDarkBlue = (
 /// Dark red status colors.
 const statusDarkRed = (Color(0xFF3B1212), Color(0xFFFCA5A5), Color(0xFF5C1D1D));
 
+const statusDarkCompleted = (
+  Color(0xFF15803D),
+  Color(0xFFFFFFFF),
+  Color(0xFF22C55E),
+);
+
+const statusDarkCancelled = (
+  Color(0xFF292524),
+  Color(0xFFD6D3D1),
+  Color(0xFF57534E),
+);
+
 /// Uses the backend donation status values.
 class StatusBadge extends StatelessWidget {
   final int status;
@@ -523,10 +535,12 @@ class StatusBadge extends StatelessWidget {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final (background, foreground, border) = dark
         ? switch (status) {
-            0 => statusDarkAmber,
-            1 => statusDarkGreen,
-            2 || 3 => statusDarkBlue,
-            4 || 5 => statusDarkRed,
+            DonationStatus.pendingReview => statusDarkAmber,
+            DonationStatus.accepted => statusDarkGreen,
+            DonationStatus.scheduled => statusDarkBlue,
+            DonationStatus.completed => statusDarkCompleted,
+            DonationStatus.rejected => statusDarkRed,
+            DonationStatus.cancelled => statusDarkCancelled,
             _ => (
               Theme.of(context).colorScheme.primaryContainer,
               Theme.of(context).colorScheme.onPrimaryContainer,
@@ -534,25 +548,35 @@ class StatusBadge extends StatelessWidget {
             ),
           }
         : switch (status) {
-            0 => (
+            DonationStatus.pendingReview => (
               const Color(0xFFFEF3C7),
               const Color(0xFF92400E),
               const Color(0xFFFDE68A),
             ),
-            1 => (
+            DonationStatus.accepted => (
               const Color(0xFFECFDF5),
               const Color(0xFF065F46),
               const Color(0xFFA7F3D0),
             ),
-            2 || 3 => (
+            DonationStatus.scheduled => (
               const Color(0xFFEFF6FF),
               const Color(0xFF1E40AF),
               const Color(0xFFBFDBFE),
             ),
-            4 || 5 => (
+            DonationStatus.completed => (
+              const Color(0xFF166534),
+              const Color(0xFFFFFFFF),
+              const Color(0xFF166534),
+            ),
+            DonationStatus.rejected => (
               const Color(0xFFFEE2E2),
               const Color(0xFF991B1B),
               const Color(0xFFFECACA),
+            ),
+            DonationStatus.cancelled => (
+              const Color(0xFFF5F5F4),
+              const Color(0xFF44403C),
+              const Color(0xFFD6D3D1),
             ),
             _ => (
               Theme.of(context).colorScheme.primaryContainer,

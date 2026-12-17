@@ -38,20 +38,24 @@ class _DonationCardState extends State<DonationCard> {
     final canDelete = monastery?.hasSpacePermission('Donation.Delete') == true;
     final primaryActions = <(String, String, IconData)>[
       ('detail', 'အသေးစိတ်', Icons.visibility_outlined),
-      if (canReview && widget.user.can('Donation.Review') && d.status == 0)
+      if (canReview &&
+          widget.user.can('Donation.Review') &&
+          d.status == DonationStatus.pendingReview)
         ('review', 'လက်ခံ / ငြင်းပယ်', Icons.fact_check_outlined),
       if (canSchedule &&
           widget.user.can('Donation.Schedule') &&
-          (d.status == 0 || d.status == 1))
+          (d.status == DonationStatus.pendingReview ||
+              d.status == DonationStatus.accepted))
         ('schedule', 'အချိန်သတ်မှတ်ရန်', Icons.schedule_outlined),
       if (canSchedule &&
           widget.user.can('Donation.Schedule') &&
-          (d.status == 1 || d.status == 2))
+          (d.status == DonationStatus.accepted ||
+              d.status == DonationStatus.scheduled))
         ('complete', 'ကပ်လှူပြီးစီး', Icons.check_circle_outline),
       if ((canReview || canSchedule) &&
           (widget.user.can('Donation.Review') ||
               widget.user.can('Donation.Schedule')) &&
-          d.status != 3)
+          d.status != DonationStatus.completed)
         ('status', 'အခြေအနေ ပြောင်းရန်', Icons.sync_alt_outlined),
     ];
     final destructiveActions = <(String, String, IconData)>[
@@ -59,7 +63,9 @@ class _DonationCardState extends State<DonationCard> {
           widget.user.can('Donation.Cancel') &&
           d.isActive)
         ('cancel', 'ပယ်ဖျက်ရန်', Icons.cancel_outlined),
-      if (canDelete && widget.user.can('Donation.Delete') && d.status != 3)
+      if (canDelete &&
+          widget.user.can('Donation.Delete') &&
+          d.status != DonationStatus.completed)
         ('delete', 'ဖျက်ရန်', Icons.delete_outline),
     ];
     final theme = Theme.of(context);
@@ -286,7 +292,7 @@ class _DonationCardState extends State<DonationCard> {
                   style: muted,
                 ),
               ),
-            if (d.status == 0 &&
+            if (d.status == DonationStatus.pendingReview &&
                 canReview &&
                 widget.user.can('Donation.Review')) ...[
               const SizedBox(height: 14),
@@ -334,7 +340,7 @@ class _DonationCardState extends State<DonationCard> {
       () => widget.repo.donationAction(
         widget.donation.id,
         'review',
-        body: {'status': 1, 'note': ''},
+        body: {'status': DonationStatus.accepted, 'note': ''},
       ),
     );
     if (!mounted) return;
@@ -530,7 +536,7 @@ class _RejectSheetState extends State<_RejectSheet> {
                   foregroundColor: scheme.onError,
                 ),
                 onPressed: () => Navigator.pop(context, {
-                  'status': 4,
+                  'status': DonationStatus.rejected,
                   'note': note.text.trim(),
                 }),
                 child: const Text('ငြင်းပယ်မည်'),
@@ -578,7 +584,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                 foregroundColor: Theme.of(context).colorScheme.error,
               ),
               onPressed: () => Navigator.pop(context, {
-                'status': 4,
+                'status': DonationStatus.rejected,
                 'note': note.text.trim(),
               }),
               child: const Text('ငြင်းပယ်ရန်'),
@@ -588,7 +594,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
           Expanded(
             child: FilledButton(
               onPressed: () => Navigator.pop(context, {
-                'status': 1,
+                'status': DonationStatus.accepted,
                 'note': note.text.trim(),
               }),
               child: const Text('လက်ခံရန်'),
@@ -721,7 +727,7 @@ class _DonationDetailContent extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 16),
-        _DonationTimeline(status: detail.status),
+        _DonationTimeline(status: detail.status, statuses: statuses),
         const SizedBox(height: 18),
         Divider(height: 1, color: scheme.outlineVariant),
         const SizedBox(height: 14),
@@ -803,20 +809,22 @@ class _DonationDetailContent extends StatelessWidget {
 
 class _DonationTimeline extends StatelessWidget {
   final int status;
-  const _DonationTimeline({required this.status});
+  final List<DonationStatusItem> statuses;
+  const _DonationTimeline({required this.status, this.statuses = const []});
 
-  static const _steps = [
-    'စောင့်ဆိုင်းဆဲ',
-    'လက်ခံပြီး',
-    'အချိန်သတ်မှတ်ပြီး',
-    'ကပ်လှူပြီးစီး',
+  static const _stepIds = [
+    DonationStatus.pendingReview,
+    DonationStatus.accepted,
+    DonationStatus.scheduled,
+    DonationStatus.completed,
   ];
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    if (status == 4 || status == 5) {
+    if (status == DonationStatus.rejected ||
+        status == DonationStatus.cancelled) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
@@ -826,14 +834,16 @@ class _DonationTimeline extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              status == 4 ? Icons.block_outlined : Icons.cancel_outlined,
+              status == DonationStatus.rejected
+                  ? Icons.block_outlined
+                  : Icons.cancel_outlined,
               size: 20,
               color: scheme.onErrorContainer,
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
-                status == 4
+                status == DonationStatus.rejected
                     ? 'ဤအလှူမှတ်တမ်းကို ငြင်းပယ်ထားပါသည်။'
                     : 'ဤအလှူမှတ်တမ်းကို ပယ်ဖျက်ထားပါသည်။',
                 style: theme.textTheme.bodyMedium?.copyWith(
@@ -847,11 +857,14 @@ class _DonationTimeline extends StatelessWidget {
       );
     }
 
-    final currentStep = status.clamp(0, _steps.length - 1);
+    final steps = [
+      for (final id in _stepIds) donationStatusLabel(id, statuses),
+    ];
+    final currentStep = status.clamp(0, steps.length - 1);
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < _steps.length; i++)
+        for (var i = 0; i < steps.length; i++)
           Expanded(
             child: Column(
               children: [
@@ -903,7 +916,7 @@ class _DonationTimeline extends StatelessWidget {
                     Expanded(
                       child: Container(
                         height: 2,
-                        color: i == _steps.length - 1
+                        color: i == steps.length - 1
                             ? Colors.transparent
                             : (i < currentStep
                                   ? scheme.primary
@@ -914,7 +927,7 @@ class _DonationTimeline extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  _steps[i],
+                  steps[i],
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -1125,7 +1138,8 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      if (canReview && detail.status == 0) ...[
+                      if (canReview &&
+                          detail.status == DonationStatus.pendingReview) ...[
                         Row(
                           children: [
                             Expanded(
@@ -1164,7 +1178,10 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                                       : () => _runStatusAction(
                                           detail,
                                           'review',
-                                          body: {'status': 1, 'note': ''},
+                                          body: {
+                                            'status': DonationStatus.accepted,
+                                            'note': '',
+                                          },
                                         ),
                                   icon: const Icon(Icons.check, size: 18),
                                   label: const Text('လက်ခံမည်'),
@@ -1180,7 +1197,8 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                         runSpacing: 10,
                         children: [
                           if (canSchedule &&
-                              (detail.status == 0 || detail.status == 1))
+                              (detail.status == DonationStatus.pendingReview ||
+                                  detail.status == DonationStatus.accepted))
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(48, 48),
@@ -1198,7 +1216,8 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                               label: const Text('အချိန်သတ်မှတ်ရန်'),
                             ),
                           if (canSchedule &&
-                              (detail.status == 1 || detail.status == 2))
+                              (detail.status == DonationStatus.accepted ||
+                                  detail.status == DonationStatus.scheduled))
                             FilledButton.icon(
                               style: FilledButton.styleFrom(
                                 minimumSize: const Size(48, 48),
@@ -1215,7 +1234,8 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                               ),
                               label: const Text('ကပ်လှူပြီးစီး'),
                             ),
-                          if ((canReview || canSchedule) && detail.status != 3)
+                          if ((canReview || canSchedule) &&
+                              detail.status != DonationStatus.completed)
                             OutlinedButton.icon(
                               style: OutlinedButton.styleFrom(
                                 minimumSize: const Size(48, 48),

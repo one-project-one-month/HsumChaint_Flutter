@@ -208,4 +208,42 @@ void main() {
       semantics.dispose();
     },
   );
+
+  testWidgets(
+    'all six donation statuses have distinct badge background colours in light and dark',
+    (tester) async {
+      // Arrange & Act
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        final backgrounds = <Color>{};
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  for (var id = 0; id < 6; id++)
+                    StatusBadge(status: id, label: 'Status $id'),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        // Assert
+        final containers = tester.widgetList<Container>(
+          find.descendant(
+            of: find.byType(StatusBadge),
+            matching: find.byType(Container),
+          ),
+        );
+        for (final container in containers) {
+          final decoration = container.decoration as BoxDecoration?;
+          if (decoration?.color != null) {
+            backgrounds.add(decoration!.color!);
+          }
+        }
+        expect(backgrounds.length, 6);
+      }
+    },
+  );
 }

@@ -742,7 +742,7 @@ void main() {
     expect(find.text('အလှူမှတ်တမ်း ၁၂'), findsNWidgets(2));
     expect(find.text('စောင့်ဆိုင်းဆဲ'), findsOneWidget);
     expect(find.text('လက်ခံပြီး'), findsOneWidget);
-    expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsOneWidget);
+    expect(find.text('ဆွမ်းချိန် သတ်မှတ်ပြီး'), findsNWidgets(3));
     expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1339,6 +1339,87 @@ void main() {
 
       // Assert: no DELETE request sent
       expect(adapter.requests.where((r) => r.method == 'DELETE'), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'custom backend status name appears in both badge and progress steps',
+    (tester) async {
+      // Arrange
+      final adapter = FakeAdapter(
+        (_) => ok({
+          'id': 55,
+          'donorId': 1,
+          'monasterySpaceId': 4,
+          'donationType': 0,
+          'status': DonationStatus.scheduled,
+          'amount': 15000,
+        }),
+      );
+      final customStatuses = [
+        const DonationStatusItem(
+          id: DonationStatus.pendingReview,
+          name: 'PendingReview',
+          label: 'စောင့်ဆိုင်းဆဲ',
+        ),
+        const DonationStatusItem(
+          id: DonationStatus.accepted,
+          name: 'Accepted',
+          label: 'လက်ခံပြီး',
+        ),
+        const DonationStatusItem(
+          id: DonationStatus.scheduled,
+          name: 'Scheduled',
+          label: 'စိတ်ကြိုက်အချိန်',
+        ),
+        const DonationStatusItem(
+          id: DonationStatus.completed,
+          name: 'Completed',
+          label: 'ကပ်လှူပြီးစီး',
+        ),
+      ];
+      final donation = Donation.fromJson(const {
+        'id': 55,
+        'donorId': 1,
+        'monasterySpaceId': 4,
+        'donationType': 0,
+        'status': DonationStatus.scheduled,
+        'amount': 15000,
+      });
+
+      // Act
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: DonationDetailPage(
+            donation: donation,
+            repo: MobileRepository(service(adapter)),
+            user: monk,
+            mine: mine,
+            statuses: customStatuses,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert: custom name appears in both badge and progress timeline
+      expect(find.text('စိတ်ကြိုက်အချိန်'), findsNWidgets(2));
+    },
+  );
+
+  test(
+    'fetchStatuses falls back to all six backup names when the request fails',
+    () async {
+      // Arrange
+      final adapter = FakeAdapter((_) => fail(500, 'Server error'));
+      final repo = MobileRepository(service(adapter));
+
+      // Act
+      final statuses = await repo.fetchStatuses();
+
+      // Assert
+      expect(statuses, hasLength(6));
+      expect(statuses.map((s) => s.label).toList(), donationStatuses);
     },
   );
 }

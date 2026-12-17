@@ -9,6 +9,7 @@ import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/core/theme/app_theme.dart';
 import 'package:hsum_chaint/core/theme/theme_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hsum_chaint/data/models/mobile_models.dart';
 import 'package:hsum_chaint/data/models/user_model.dart';
 import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
@@ -214,4 +215,63 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('wide-screen calendar cards show backend status names', (
+    tester,
+  ) async {
+    // Arrange
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final adapter = fixtures.FakeAdapter((req) {
+      if (req.path.contains('upcoming')) return fixtures.ok(null);
+      return fixtures.ok({
+        'totalDonationsCount': 1,
+        'totalAmount': 25000,
+        'days': [
+          {
+            'day': 5,
+            'donationsCount': 1,
+            'donations': [
+              {
+                'id': 91,
+                'donorId': 7,
+                'monasterySpaceId': 4,
+                'donationType': 0,
+                'status': DonationStatus.completed,
+                'amount': 25000,
+              },
+            ],
+          },
+        ],
+      });
+    });
+
+    // Act
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: CalendarScreen(
+            repo: MobileRepository(fixtures.service(adapter)),
+            user: UserModel.fromJson(fixtures.session),
+            mine: const [],
+            statuses: const [
+              DonationStatusItem(
+                id: DonationStatus.completed,
+                name: 'Completed',
+                label: 'ပြီးမြောက်ပြီး',
+              ),
+            ],
+            onChanged: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('ပြီးမြောက်ပြီး'), findsOneWidget);
+  });
 }

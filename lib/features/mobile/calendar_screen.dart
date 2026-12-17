@@ -272,7 +272,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
       .toList();
 
   Future<void> _openPendingScreen(CalendarSummary summary) async {
-    final pending = _allDonations(summary).where((d) => d.status == 0).toList();
+    final pending = _allDonations(
+      summary,
+    ).where((d) => d.status == DonationStatus.pendingReview).toList();
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => PendingDonationsScreen(
@@ -291,7 +293,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Future<void> _openBreakdownScreen(CalendarSummary summary) async {
     final completed = _allDonations(
       summary,
-    ).where((d) => d.status == 3).toList();
+    ).where((d) => d.status == DonationStatus.completed).toList();
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => MonasteryBreakdownScreen(
@@ -520,6 +522,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       repo: widget.repo,
                       user: widget.user,
                       mine: widget.mine,
+                      statuses: widget.statuses,
                       onChanged: _reload,
                     ),
                 ],
@@ -674,7 +677,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         : widget.mine.where((m) => m.id == monasteryId).firstOrNull;
     final pendingCount = summary.days
         .expand((d) => d['donations'] as List? ?? [])
-        .where((d) => d['status'] == 0)
+        .where((d) => d['status'] == DonationStatus.pendingReview)
         .length;
     final greenBg = dark ? const Color(0xFF143521) : const Color(0xFFDCFCE7);
     final greenText = dark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
@@ -1291,10 +1294,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 0,
                 (v, d) => v + ((d['donationsCount'] as num?)?.toInt() ?? 0),
               );
-    final hasPending = dayDonations.any((d) => d['status'] == 0);
+    final hasPending = dayDonations.any(
+      (d) => d['status'] == DonationStatus.pendingReview,
+    );
     final hasConfirmed =
         dayDonations.any(
-          (d) => d['status'] != 0 && d['status'] != 4 && d['status'] != 5,
+          (d) =>
+              d['status'] != DonationStatus.pendingReview &&
+              d['status'] != DonationStatus.rejected &&
+              d['status'] != DonationStatus.cancelled,
         ) ||
         (count > 0 && dayDonations.isEmpty);
     final today = DateTime.now();
@@ -1461,7 +1469,7 @@ class _DayDonationsScreenState extends State<DayDonationsScreen> {
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final completedDonations = widget.donations
-        .where((d) => d.status == 3)
+        .where((d) => d.status == DonationStatus.completed)
         .toList();
     final totalAmount = completedDonations.fold<num>(
       0,
@@ -1470,7 +1478,9 @@ class _DayDonationsScreenState extends State<DayDonationsScreen> {
     final hasAnyCompletedAmount = completedDonations.any(
       (d) => d.amount != null,
     );
-    final pendingCount = widget.donations.where((d) => d.status == 0).length;
+    final pendingCount = widget.donations
+        .where((d) => d.status == DonationStatus.pendingReview)
+        .length;
     final title = burmeseDayMonth(widget.date);
 
     return PopScope<bool>(
