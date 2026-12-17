@@ -407,8 +407,7 @@ class _DonationCardState extends State<DonationCard> {
       body = await showAppBottomSheet<Json>(
         context: context,
         title: 'အလှူကို ငြင်းပယ်ရန်',
-        builder: (_) =>
-            _RejectSheet(hasExistingNote: d.note?.trim().isNotEmpty ?? false),
+        builder: (_) => _RejectSheet(hasExistingNote: d.note.trim().isNotEmpty),
       );
       if (body == null || !mounted) return;
     } else if (action == 'schedule') {
@@ -502,7 +501,7 @@ class _RejectSheetState extends State<_RejectSheet> {
           controller: note,
           maxLines: 3,
           decoration: const InputDecoration(
-            labelText: 'ငြင်းပယ်ရခြင်း အကြောင်းရင်း (ရွေးချယ်နိုင်သည်)',
+            labelText: 'အကြောင်းရင်း (ရွေးချယ်နိုင်သည်)',
           ),
         ),
         if (widget.hasExistingNote) ...[
@@ -993,8 +992,7 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
       payload = await showAppBottomSheet<Json>(
         context: context,
         title: 'အလှူကို ငြင်းပယ်ရန်',
-        builder: (_) =>
-            _RejectSheet(hasExistingNote: d.note?.trim().isNotEmpty ?? false),
+        builder: (_) => _RejectSheet(hasExistingNote: d.note.trim().isNotEmpty),
       );
       if (payload == null || !mounted) return;
     } else if (action == 'schedule') {
