@@ -4,6 +4,124 @@ import '../../data/models/user_model.dart';
 import '../../data/repositories/mobile_repository.dart';
 import 'common.dart';
 
+typedef _ActionMeta = ({String label, String? subtitle, IconData icon});
+
+const Map<String, _ActionMeta> _donationActionMeta = {
+  'detail': (
+    label: 'အသေးစိတ် ကြည့်ရန်',
+    subtitle: null,
+    icon: Icons.visibility_outlined,
+  ),
+  'review': (
+    label: 'လက်ခံရန် သို့မဟုတ် ငြင်းပယ်ရန်',
+    subtitle: 'မှတ်ချက် ထည့်နိုင်သည်',
+    icon: Icons.fact_check_outlined,
+  ),
+  'schedule': (
+    label: 'ကြိုယူ/ပြန်ပို့ချိန် သတ်မှတ်ရန်',
+    subtitle: null,
+    icon: Icons.schedule_outlined,
+  ),
+  'complete': (
+    label: 'ကပ်လှူပြီးကြောင်း မှတ်သားရန်',
+    subtitle: 'မှတ်သားပြီးပါက ပြန်ပြင်၍ မရပါ',
+    icon: Icons.check_circle_outline,
+  ),
+  'status': (
+    label: 'အခြေအနေကို ပြင်ဆင်ရန်',
+    subtitle: 'မှားယွင်းမှတ်သားမိပါက အသုံးပြုရန်',
+    icon: Icons.sync_alt_outlined,
+  ),
+  'cancel': (
+    label: 'အလှူကို ပယ်ဖျက်ရန်',
+    subtitle: 'မှတ်တမ်း ဆက်လက်ကျန်ရှိမည်',
+    icon: Icons.cancel_outlined,
+  ),
+  'delete': (
+    label: 'မှတ်တမ်းကို အပြီးဖယ်ရှားရန်',
+    subtitle: 'ပြန်လည်ရယူ၍ မရပါ',
+    icon: Icons.delete_outline,
+  ),
+};
+
+class _DonationMenuRow extends StatelessWidget {
+  final _ActionMeta meta;
+  final bool destructive;
+  const _DonationMenuRow({required this.meta, this.destructive = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final fg = destructive ? scheme.error : scheme.onSurface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(meta.icon, size: 18, color: fg),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  meta.label,
+                  style: theme.textTheme.bodyMedium?.copyWith(color: fg),
+                ),
+                if (meta.subtitle != null)
+                  Text(
+                    meta.subtitle!,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: destructive
+                          ? scheme.error.withValues(alpha: 0.85)
+                          : scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+Future<bool> _confirmDonationAction(
+  BuildContext context,
+  Donation d,
+  String action,
+) {
+  final idText = toBurmeseDigits('${d.id}');
+  return switch (action) {
+    'delete' => confirmAction(
+      context,
+      'မှတ်တမ်းကို အပြီးဖယ်ရှားမည်လား။',
+      message: 'အလှူမှတ်တမ်း $idText ကို အပြီးဖယ်ရှားပါမည်။ ပြန်လည်ရယူ၍ မရပါ။',
+      confirmLabel: 'အပြီးဖယ်ရှားမည်',
+      destructive: true,
+    ),
+    'cancel' => confirmAction(
+      context,
+      'ဤအလှူကို ပယ်ဖျက်မည်လား။',
+      message:
+          'အလှူမှတ်တမ်း $idText ကို ပယ်ဖျက်ပြီးအဖြစ် ပြောင်းပါမည်။ မှတ်တမ်းမှာ စာရင်းတွင် ဆက်လက်ကျန်ရှိပါမည်။',
+      confirmLabel: 'အလှူကို ပယ်ဖျက်မည်',
+    ),
+    _ => confirmAction(
+      context,
+      'ကပ်လှူပြီးကြောင်း မှတ်သားမည်လား။',
+      message:
+          'အလှူမှတ်တမ်း $idText ကို ကပ်လှူပြီးစီးအဖြစ် မှတ်သားပါမည်။ နောက်ပိုင်းတွင် ပြန်ပြင်၍ မရပါ။',
+      confirmLabel: 'မှတ်သားမည်',
+    ),
+  };
+}
+
 class DonationCard extends StatefulWidget {
   final Donation donation;
   final MobileRepository repo;
@@ -36,37 +154,37 @@ class _DonationCardState extends State<DonationCard> {
         monastery?.hasSpacePermission('Donation.Schedule') == true;
     final canCancel = monastery?.hasSpacePermission('Donation.Cancel') == true;
     final canDelete = monastery?.hasSpacePermission('Donation.Delete') == true;
-    final primaryActions = <(String, String, IconData)>[
-      ('detail', 'အသေးစိတ်', Icons.visibility_outlined),
+    final primaryActions = <String>[
+      'detail',
       if (canReview &&
           widget.user.can('Donation.Review') &&
           d.status == DonationStatus.pendingReview)
-        ('review', 'လက်ခံ / ငြင်းပယ်', Icons.fact_check_outlined),
+        'review',
       if (canSchedule &&
           widget.user.can('Donation.Schedule') &&
           (d.status == DonationStatus.pendingReview ||
               d.status == DonationStatus.accepted))
-        ('schedule', 'အချိန်သတ်မှတ်ရန်', Icons.schedule_outlined),
+        'schedule',
       if (canSchedule &&
           widget.user.can('Donation.Schedule') &&
           (d.status == DonationStatus.accepted ||
               d.status == DonationStatus.scheduled))
-        ('complete', 'ကပ်လှူပြီးစီး', Icons.check_circle_outline),
+        'complete',
       if ((canReview || canSchedule) &&
           (widget.user.can('Donation.Review') ||
               widget.user.can('Donation.Schedule')) &&
           d.status != DonationStatus.completed)
-        ('status', 'အခြေအနေ ပြောင်းရန်', Icons.sync_alt_outlined),
+        'status',
     ];
-    final destructiveActions = <(String, String, IconData)>[
+    final destructiveActions = <String>[
       if ((canCancel || d.donorId?.toString() == widget.user.id) &&
           widget.user.can('Donation.Cancel') &&
           d.isActive)
-        ('cancel', 'ပယ်ဖျက်ရန်', Icons.cancel_outlined),
+        'cancel',
       if (canDelete &&
           widget.user.can('Donation.Delete') &&
           d.status != DonationStatus.completed)
-        ('delete', 'ဖျက်ရန်', Icons.delete_outline),
+        'delete',
     ];
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -147,37 +265,31 @@ class _DonationCardState extends State<DonationCard> {
                     height: 48,
                     child: PopupMenuButton<String>(
                       tooltip: 'လုပ်ဆောင်ချက်များ',
+                      constraints: const BoxConstraints(
+                        minWidth: 220,
+                        maxWidth: 320,
+                      ),
                       onSelected: _action,
                       icon: Icon(
                         Icons.more_horiz,
                         color: scheme.onSurfaceVariant,
                       ),
                       itemBuilder: (_) => [
-                        for (final (key, label, icon) in primaryActions)
+                        for (final key in primaryActions)
                           PopupMenuItem(
                             value: key,
-                            child: Row(
-                              children: [
-                                Icon(icon, size: 18, color: scheme.onSurface),
-                                const SizedBox(width: 10),
-                                Text(label),
-                              ],
+                            child: _DonationMenuRow(
+                              meta: _donationActionMeta[key]!,
                             ),
                           ),
                         if (destructiveActions.isNotEmpty)
                           const PopupMenuDivider(),
-                        for (final (key, label, icon) in destructiveActions)
+                        for (final key in destructiveActions)
                           PopupMenuItem(
                             value: key,
-                            child: Row(
-                              children: [
-                                Icon(icon, size: 18, color: scheme.error),
-                                const SizedBox(width: 10),
-                                Text(
-                                  label,
-                                  style: TextStyle(color: scheme.error),
-                                ),
-                              ],
+                            child: _DonationMenuRow(
+                              meta: _donationActionMeta[key]!,
+                              destructive: key == 'delete',
                             ),
                           ),
                       ],
@@ -395,7 +507,7 @@ class _DonationCardState extends State<DonationCard> {
     if (action == 'status') {
       body = await showAppBottomSheet<Json>(
         context: context,
-        title: 'အလှူမှတ်တမ်း အခြေအနေ ပြောင်းရန်',
+        title: 'အခြေအနေကို ပြင်ဆင်ရန်',
         builder: (_) => _UpdateStatusSheet(
           currentStatus: d.status,
           statuses: widget.statuses,
@@ -443,26 +555,7 @@ class _DonationCardState extends State<DonationCard> {
         'dropoffTime': dropoff.toUtc().toIso8601String(),
       };
     } else {
-      if (!await confirmAction(
-            context,
-            action == 'delete'
-                ? 'ဤလှူဒါန်းမှုကို ဖျက်ရန်'
-                : action == 'cancel'
-                ? 'ဤလှူဒါန်းမှုကို ပယ်ဖျက်ရန်'
-                : 'ကပ်လှူပြီးစီးကြောင်း အတည်ပြုရန်',
-            message: action == 'delete'
-                ? 'မှတ်တမ်းအမှတ် #${d.id} ကို စာရင်းမှ ဖယ်ရှားပါမည်။'
-                : action == 'cancel'
-                ? 'မှတ်တမ်းအမှတ် #${d.id} အလှူကို ပယ်ဖျက်ပါမည်။'
-                : 'မှတ်တမ်းအမှတ် #${d.id} ကို ကပ်လှူပြီးစီးကြောင်း မှတ်သားပြီး စုစုပေါင်းစာရင်းသို့ ထည့်သွင်းပါမည်။',
-            confirmLabel: action == 'delete'
-                ? 'မှတ်တမ်းကို ဖျက်မည်'
-                : action == 'cancel'
-                ? 'အလှူကို ပယ်ဖျက်မည်'
-                : 'ကပ်လှူပြီးစီးမည်',
-            destructive: action == 'delete' || action == 'cancel',
-          ) ||
-          !mounted) {
+      if (!await _confirmDonationAction(context, d, action) || !mounted) {
         return;
       }
     }
@@ -987,7 +1080,7 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
     if (action == 'status' && payload == null) {
       payload = await showAppBottomSheet<Json>(
         context: context,
-        title: 'အလှူမှတ်တမ်း အခြေအနေ ပြောင်းရန်',
+        title: 'အခြေအနေကို ပြင်ဆင်ရန်',
         builder: (_) => _UpdateStatusSheet(
           currentStatus: d.status,
           statuses: widget.statuses,
@@ -1035,20 +1128,7 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
         'dropoffTime': dropoff.toUtc().toIso8601String(),
       };
     } else if (payload == null) {
-      if (!await confirmAction(
-            context,
-            action == 'cancel'
-                ? 'ဤလှူဒါန်းမှုကို ပယ်ဖျက်ရန်'
-                : 'ကပ်လှူပြီးစီးကြောင်း အတည်ပြုရန်',
-            message: action == 'cancel'
-                ? 'မှတ်တမ်းအမှတ် #${d.id} အလှူကို ပယ်ဖျက်ပါမည်။'
-                : 'မှတ်တမ်းအမှတ် #${d.id} ကို ကပ်လှူပြီးစီးကြောင်း မှတ်သားပြီး စုစုပေါင်းစာရင်းသို့ ထည့်သွင်းပါမည်။',
-            confirmLabel: action == 'cancel'
-                ? 'အလှူကို ပယ်ဖျက်မည်'
-                : 'ကပ်လှူပြီးစီးမည်',
-            destructive: action == 'cancel',
-          ) ||
-          !mounted) {
+      if (!await _confirmDonationAction(context, d, action) || !mounted) {
         return;
       }
     }
@@ -1209,11 +1289,13 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                               onPressed: _busy
                                   ? null
                                   : () => _runStatusAction(detail, 'schedule'),
-                              icon: const Icon(
-                                Icons.schedule_outlined,
+                              icon: Icon(
+                                _donationActionMeta['schedule']!.icon,
                                 size: 18,
                               ),
-                              label: const Text('အချိန်သတ်မှတ်ရန်'),
+                              label: Text(
+                                _donationActionMeta['schedule']!.label,
+                              ),
                             ),
                           if (canSchedule &&
                               (detail.status == DonationStatus.accepted ||
@@ -1228,11 +1310,13 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                               onPressed: _busy
                                   ? null
                                   : () => _runStatusAction(detail, 'complete'),
-                              icon: const Icon(
-                                Icons.check_circle_outline,
+                              icon: Icon(
+                                _donationActionMeta['complete']!.icon,
                                 size: 18,
                               ),
-                              label: const Text('ကပ်လှူပြီးစီး'),
+                              label: Text(
+                                _donationActionMeta['complete']!.label,
+                              ),
                             ),
                           if ((canReview || canSchedule) &&
                               detail.status != DonationStatus.completed)
@@ -1246,11 +1330,11 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                               onPressed: _busy
                                   ? null
                                   : () => _runStatusAction(detail, 'status'),
-                              icon: const Icon(
-                                Icons.sync_alt_outlined,
+                              icon: Icon(
+                                _donationActionMeta['status']!.icon,
                                 size: 18,
                               ),
-                              label: const Text('အခြေအနေ ပြောင်းရန်'),
+                              label: Text(_donationActionMeta['status']!.label),
                             ),
                         ],
                       ),
@@ -1259,7 +1343,7 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                         TextButton.icon(
                           style: TextButton.styleFrom(
                             minimumSize: const Size(double.infinity, 48),
-                            foregroundColor: scheme.error,
+                            foregroundColor: scheme.onSurface,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
                             ),
@@ -1267,8 +1351,11 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                           onPressed: _busy
                               ? null
                               : () => _runStatusAction(detail, 'cancel'),
-                          icon: const Icon(Icons.cancel_outlined, size: 18),
-                          label: const Text('ပယ်ဖျက်ရန်'),
+                          icon: Icon(
+                            _donationActionMeta['cancel']!.icon,
+                            size: 18,
+                          ),
+                          label: Text(_donationActionMeta['cancel']!.label),
                         ),
                       ],
                     ],

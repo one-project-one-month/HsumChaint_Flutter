@@ -735,14 +735,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('လုပ်ဆောင်ချက်များ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('အသေးစိတ်'));
+    await tester.tap(find.text('အသေးစိတ် ကြည့်ရန်'));
     await tester.pumpAndSettle();
 
     // Assert
     expect(find.text('အလှူမှတ်တမ်း ၁၂'), findsNWidgets(2));
     expect(find.text('စောင့်ဆိုင်းဆဲ'), findsOneWidget);
     expect(find.text('လက်ခံပြီး'), findsOneWidget);
-    expect(find.text('ဆွမ်းချိန် သတ်မှတ်ပြီး'), findsNWidgets(3));
+    expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsNWidgets(3));
     expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
@@ -1617,6 +1617,247 @@ void main() {
       final bigY = tester.getTopLeft(find.text('ကျောင်းကြီး').last).dy;
       final smallY = tester.getTopLeft(find.text('ကျောင်းငယ်').last).dy;
       expect(bigY, lessThan(smallY));
+    },
+  );
+
+  testWidgets(
+    'monk hides heading create button, donor keeps it, and filter button says ကျောင်းတိုက်များ',
+    (tester) async {
+      // Arrange
+      final adapter = FakeAdapter(
+        (_) => ok(
+          const [],
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 15,
+          },
+        ),
+      );
+      final repo = MobileRepository(service(adapter));
+
+      // Act: monk
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              repo: repo,
+              user: monk,
+              mine: mine,
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert: monk sees filter 'ကျောင်းတိုက်များ' and no heading create button
+      expect(find.text('ကျောင်းတိုက်များ'), findsOneWidget);
+      expect(find.text('ဆွမ်းစာရင်းသွင်းရန်'), findsNothing);
+      expect(find.text('လှူဒါန်းရန်'), findsNothing);
+
+      // Act: donor
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              key: const ValueKey('donor-donations'),
+              repo: repo,
+              user: donor,
+              mine: mine,
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert: donor sees 'လှူဒါန်းရန်' and 'ကျောင်းတိုက်များ'
+      expect(find.text('လှူဒါန်းရန်'), findsOneWidget);
+      expect(find.text('ကျောင်းတိုက်များ'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'back-to-top button appears after 3 donations and jumps to top in 1 and 2 columns',
+    (tester) async {
+      final items = [
+        for (var i = 1; i <= 14; i++)
+          {
+            'id': i,
+            'donorId': 1,
+            'monasterySpaceId': 4,
+            'donationType': 0,
+            'status': DonationStatus.accepted,
+            'amount': 10000,
+          },
+      ];
+      final adapter = FakeAdapter(
+        (_) => ok(
+          items,
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 15,
+          },
+        ),
+      );
+      final repo = MobileRepository(service(adapter));
+
+      for (final size in [const Size(390, 800), const Size(1200, 800)]) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: Scaffold(
+              body: DonationsScreen(
+                key: ValueKey(size),
+                repo: repo,
+                user: donor,
+                mine: mine,
+                onChanged: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('အပေါ်ဆုံးသို့ ပြန်သွားရန်'), findsNothing);
+
+        final list = find.byType(ListView);
+        await tester.drag(list, const Offset(0, -1200));
+        await tester.pumpAndSettle();
+
+        final fab = find.byTooltip('အပေါ်ဆုံးသို့ ပြန်သွားရန်');
+        expect(fab, findsOneWidget);
+
+        await tester.tap(fab);
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('အပေါ်ဆုံးသို့ ပြန်သွားရန်'), findsNothing);
+        final scrollable = tester.widget<ListView>(list);
+        expect(scrollable.controller?.offset ?? 0, 0);
+      }
+    },
+  );
+
+  testWidgets(
+    'pending donation menu shows cancel and delete second lines without overflow at 375px 200% text',
+    (tester) async {
+      tester.view.physicalSize = const Size(375, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+
+      final adapter = FakeAdapter((_) => ok(null));
+      final donation = Donation.fromJson(const {
+        'id': 88,
+        'donorId': 7,
+        'monasterySpaceId': 4,
+        'donationType': 0,
+        'status': DonationStatus.pendingReview,
+        'amount': 10000,
+      });
+      final monkWithCancel = UserModel.fromJson({
+        ...session,
+        'roleId': 2,
+        'name': 'Monk',
+        'permissions': [
+          'Donation.Create',
+          'Donation.Review',
+          'Donation.Schedule',
+          'Donation.Cancel',
+          'Donation.Delete',
+        ],
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: const TextScaler.linear(2.0)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DonationCard(
+                donation: donation,
+                repo: MobileRepository(service(adapter)),
+                user: monkWithCancel,
+                mine: mine,
+                onChanged: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('လုပ်ဆောင်ချက်များ'));
+      await tester.pumpAndSettle();
+
+      await tester.scrollUntilVisible(
+        find.text('မှတ်တမ်းကို အပြီးဖယ်ရှားရန်'),
+        100,
+        scrollable: find.byType(Scrollable).last,
+      );
+      expect(find.text('အလှူကို ပယ်ဖျက်ရန်'), findsOneWidget);
+      expect(find.text('မှတ်တမ်း ဆက်လက်ကျန်ရှိမည်'), findsOneWidget);
+      expect(find.text('မှတ်တမ်းကို အပြီးဖယ်ရှားရန်'), findsOneWidget);
+      expect(find.text('ပြန်လည်ရယူ၍ မရပါ'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'delete confirmation dialog states record cannot be undone and cancel sends nothing',
+    (tester) async {
+      final adapter = FakeAdapter((_) => ok(null));
+      final donation = Donation.fromJson(const {
+        'id': 99,
+        'donorId': 1,
+        'monasterySpaceId': 4,
+        'donationType': 0,
+        'status': DonationStatus.pendingReview,
+        'amount': 10000,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: DonationCard(
+                donation: donation,
+                repo: MobileRepository(service(adapter)),
+                user: monk,
+                mine: mine,
+                onChanged: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('လုပ်ဆောင်ချက်များ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('မှတ်တမ်းကို အပြီးဖယ်ရှားရန်'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('မှတ်တမ်းကို အပြီးဖယ်ရှားမည်လား။'), findsOneWidget);
+      expect(find.textContaining('ပြန်လည်ရယူ၍ မရပါ'), findsOneWidget);
+
+      await tester.tap(find.text('မလုပ်တော့ပါ'));
+      await tester.pumpAndSettle();
+
+      expect(adapter.requests, isEmpty);
     },
   );
 }
