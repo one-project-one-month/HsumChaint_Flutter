@@ -38,7 +38,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _fetch();
   }
 
-  void _fetch() {
+  void _fetch({bool markStale = true}) {
+    if (markStale) _stale = true;
     _future = widget.repo.calendar(
       month,
       monasteryId: monasteryId,
@@ -48,10 +49,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _reload() {
-    setState(() {
-      _stale = false;
-      _fetch();
-    });
+    setState(() => _fetch(markStale: false));
     widget.onChanged();
   }
 
@@ -61,7 +59,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     setState(() {
       month = next;
       selectedDay = null;
-      _stale = true;
       _fetch();
     });
   }
@@ -422,6 +419,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   );
 
   Widget _buildContent(CalendarSummary summary, {required bool refreshing}) {
+    if (!refreshing) _stale = false;
     final hideData = refreshing && _stale;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -608,7 +606,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ],
               const SizedBox(height: 14),
-              _heroSummaryCard(summary),
+              ExcludeSemantics(
+                excluding: hideData,
+                child: IgnorePointer(
+                  ignoring: hideData,
+                  child: AnimatedOpacity(
+                    opacity: hideData ? 0.45 : 1.0,
+                    duration: const Duration(milliseconds: 180),
+                    child: _heroSummaryCard(summary),
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               _upcomingCard(),
               const SizedBox(height: 14),
