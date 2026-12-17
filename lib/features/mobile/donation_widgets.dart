@@ -778,8 +778,8 @@ class _DonationTimeline extends StatelessWidget {
                       ),
                     ),
                     Container(
-                      width: 24,
-                      height: 24,
+                      width: 36,
+                      height: 36,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: i <= currentStep
@@ -789,19 +789,19 @@ class _DonationTimeline extends StatelessWidget {
                           color: i <= currentStep
                               ? scheme.primary
                               : scheme.outlineVariant,
-                          width: 1.5,
+                          width: 2,
                         ),
                       ),
                       child: Center(
                         child: i < currentStep
                             ? Icon(
                                 Icons.check,
-                                size: 14,
+                                size: 18,
                                 color: scheme.onPrimary,
                               )
                             : Text(
                                 toBurmeseDigits('${i + 1}'),
-                                style: theme.textTheme.labelSmall?.copyWith(
+                                style: theme.textTheme.labelLarge?.copyWith(
                                   color: i == currentStep
                                       ? scheme.onPrimary
                                       : scheme.onSurfaceVariant,
@@ -1004,6 +1004,10 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                         ),
                       Card(
                         margin: EdgeInsets.zero,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(24),
+                          side: BorderSide(color: scheme.outlineVariant),
+                        ),
                         child: Padding(
                           padding: const EdgeInsets.all(20),
                           child: _DonationDetailContent(
@@ -1019,9 +1023,14 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                             Expanded(
                               child: OutlinedButton.icon(
                                 style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 52),
                                   foregroundColor: scheme.error,
                                   side: BorderSide(
                                     color: scheme.error.withValues(alpha: 0.55),
+                                    width: 1.5,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
                                 ),
                                 onPressed: _busy
@@ -1036,6 +1045,12 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                               child: TactileFeedbackWrapper(
                                 enabled: !_busy,
                                 child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    minimumSize: const Size(0, 52),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
                                   onPressed: _busy
                                       ? null
                                       : () => _runStatusAction(
@@ -1050,7 +1065,7 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                       ],
                       Wrap(
                         spacing: 10,
@@ -1059,6 +1074,12 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                           if (canSchedule &&
                               (detail.status == 0 || detail.status == 1))
                             OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
                               onPressed: _busy
                                   ? null
                                   : () => _runStatusAction(detail, 'schedule'),
@@ -1071,6 +1092,12 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                           if (canSchedule &&
                               (detail.status == 1 || detail.status == 2))
                             FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
                               onPressed: _busy
                                   ? null
                                   : () => _runStatusAction(detail, 'complete'),
@@ -1082,6 +1109,12 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                             ),
                           if ((canReview || canSchedule) && detail.status != 3)
                             OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
                               onPressed: _busy
                                   ? null
                                   : () => _runStatusAction(detail, 'status'),
@@ -1091,19 +1124,25 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                               ),
                               label: const Text('အခြေအနေ ပြောင်းရန်'),
                             ),
-                          if (canCancel && detail.isActive)
-                            OutlinedButton.icon(
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: scheme.error,
-                              ),
-                              onPressed: _busy
-                                  ? null
-                                  : () => _runStatusAction(detail, 'cancel'),
-                              icon: const Icon(Icons.cancel_outlined, size: 18),
-                              label: const Text('ပယ်ဖျက်ရန်'),
-                            ),
                         ],
                       ),
+                      if (canCancel && detail.isActive) ...[
+                        const SizedBox(height: 12),
+                        TextButton.icon(
+                          style: TextButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 48),
+                            foregroundColor: scheme.error,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          onPressed: _busy
+                              ? null
+                              : () => _runStatusAction(detail, 'cancel'),
+                          icon: const Icon(Icons.cancel_outlined, size: 18),
+                          label: const Text('ပယ်ဖျက်ရန်'),
+                        ),
+                      ],
                     ],
                   ),
                 ),

@@ -91,6 +91,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   children: [
                     IconButton(
                       tooltip: 'ယခင်နှစ်',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       onPressed: draftYear <= 2000
                           ? null
                           : () => update(() => draftYear--),
@@ -104,6 +108,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                     IconButton(
                       tooltip: 'နောက်နှစ်',
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
                       onPressed: draftYear >= 2100
                           ? null
                           : () => update(() => draftYear++),
@@ -120,23 +128,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   crossAxisCount: 3,
                   mainAxisSpacing: 8,
                   crossAxisSpacing: 8,
-                  childAspectRatio: 2.35,
+                  mainAxisExtent: 48,
                 ),
                 itemCount: burmeseMonths.length,
                 itemBuilder: (context, index) {
                   final m = index + 1;
                   final active = m == draftMonth;
                   return InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => Navigator.pop(
                       sheetContext,
                       DateTime(draftYear, m),
                     ),
                     child: Container(
                       alignment: Alignment.center,
+                      constraints: const BoxConstraints(minHeight: 48),
                       decoration: BoxDecoration(
                         color: active ? scheme.primary : scheme.surface,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: active
                               ? scheme.primary
@@ -147,7 +156,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         burmeseMonths[index],
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelMedium?.copyWith(
+                        style: theme.textTheme.labelLarge?.copyWith(
                           color: active ? scheme.onPrimary : scheme.onSurface,
                           fontWeight: FontWeight.w600,
                         ),
@@ -156,11 +165,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 18),
               Row(
                 children: [
                   Expanded(
                     child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
                       onPressed: () {
                         final now = DateTime.now();
                         Navigator.pop(
@@ -171,9 +186,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       child: const Text('ယခုလသို့'),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(0, 48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
                       onPressed: () => Navigator.pop(
                         sheetContext,
                         DateTime(draftYear, draftMonth),
@@ -599,14 +620,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
       showCheckmark: false,
       onSelected: (_) => onTap(),
       selectedColor: scheme.primaryContainer,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
       labelStyle: TextStyle(
         color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant,
         fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       ),
       side: BorderSide(
         color: selected ? scheme.primary : scheme.outlineVariant,
+        width: selected ? 1.8 : 1,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
     );
   }
 
@@ -621,120 +645,156 @@ class _CalendarScreenState extends State<CalendarScreen> {
         .expand((d) => d['donations'] as List? ?? [])
         .where((d) => d['status'] == 0)
         .length;
+    final greenBg = dark ? const Color(0xFF143521) : const Color(0xFFDCFCE7);
     final greenText = dark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
     final greenDot = dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
+    final amberBg = dark ? const Color(0xFF3B2A0A) : const Color(0xFFFEF3C7);
+    final amberBorder = dark
+        ? const Color(0xFF5C430F)
+        : const Color(0xFFFDE68A);
+    final amberText = dark ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
 
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: dark
-              ? [const Color(0xFF3A2414), scheme.surface]
-              : [const Color(0xFFFFF7ED), scheme.surface],
-        ),
-        borderRadius: BorderRadius.circular(18),
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(24),
         border: Border.all(color: scheme.outlineVariant),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: greenDot,
-                          ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            selectedMonastery == null
-                                ? 'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူငွေ'
-                                : '${selectedMonastery.name} • ကပ်လှူပြီးစီး',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: scheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: greenDot,
                     ),
-                    const SizedBox(height: 4),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: burmeseNumber(summary.amount),
-                              style: theme.textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                                fontFeatures: [
-                                  const FontFeature.tabularFigures(),
-                                ],
-                              ),
-                            ),
-                            TextSpan(
-                              text: ' ကျပ်',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      selectedMonastery == null
+                          ? 'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူငွေ'
+                          : '${selectedMonastery.name} • ကပ်လှူပြီးစီး',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              const SizedBox(width: 12),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 110),
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerRight,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        'ကပ်လှူပြီး',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        '${burmeseNumber(summary.completedCount)} ခု',
-                        style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: greenText,
-                          fontFeatures: [const FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ],
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: greenBg,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  'ကပ်လှူပြီး ${burmeseNumber(summary.completedCount)} ခု',
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: greenText,
+                    fontFeatures: [const FontFeature.tabularFigures()],
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(
+                    text: burmeseNumber(summary.amount),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      fontFeatures: [const FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  TextSpan(
+                    text: ' ကျပ်',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
           Divider(height: 1, color: scheme.outlineVariant),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
+          if (widget.user.isMonk) ...[
+            Material(
+              color: amberBg,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
+                side: BorderSide(color: amberBorder),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(16),
+                onTap: () => _openPendingScreen(summary),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Color(0xFFF59E0B),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'စောင့်ဆိုင်းဆဲ (${burmeseNumber(pendingCount)})',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.bold,
+                              color: amberText,
+                            ),
+                          ),
+                        ),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: amberText,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -743,65 +803,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
+                    horizontal: 14,
+                    vertical: 10,
                   ),
-                  minimumSize: const Size(48, 40),
+                  minimumSize: const Size(48, 48),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
                 onPressed: _filters,
-                icon: const Icon(Icons.tune, size: 17),
+                icon: const Icon(Icons.tune, size: 18),
                 label: Text(
                   status != null || monasteryId != null
                       ? 'စစ်ထုတ်ထားသည်'
                       : 'ကျောင်းတိုက်များ',
                 ),
               ),
-              if (widget.user.isMonk)
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: ActionChip(
-                    avatar: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Color(0xFFF59E0B),
-                      ),
-                    ),
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          'စောင့်ဆိုင်းဆဲ ${burmeseNumber(pendingCount)} ခု',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w700,
-                            color: dark
-                                ? const Color(0xFFFCD34D)
-                                : const Color(0xFF92400E),
-                          ),
-                        ),
-                        const SizedBox(width: 2),
-                        Icon(
-                          Icons.chevron_right,
-                          size: 16,
-                          color: dark
-                              ? const Color(0xFFFCD34D)
-                              : const Color(0xFF92400E),
-                        ),
-                      ],
-                    ),
-                    backgroundColor: dark
-                        ? const Color(0xFF3B2A0A)
-                        : const Color(0xFFFEF3C7),
-                    side: BorderSide(
-                      color: dark
-                          ? const Color(0xFF5C430F)
-                          : const Color(0xFFFDE68A),
-                    ),
-                    onPressed: () => _openPendingScreen(summary),
-                  ),
-                ),
               if (status case final activeStatus?)
                 RemovableFilterChip(
                   label: donationStatusLabel(activeStatus, widget.statuses),
@@ -812,7 +829,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           Align(
             alignment: Alignment.centerRight,
             child: FittedBox(
@@ -860,24 +877,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
       }
       if (upcoming == null) {
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
             color: scheme.surface,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(24),
             border: Border.all(color: scheme.outlineVariant),
           ),
           child: Row(
             children: [
               Icon(
                 Icons.upcoming_outlined,
-                size: 20,
+                size: 22,
                 color: scheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'လာမည့် ဆွမ်းအလှူ မရှိသေးပါ',
-                  style: theme.textTheme.bodySmall?.copyWith(
+                  style: theme.textTheme.bodyMedium?.copyWith(
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
@@ -895,102 +912,100 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ? upcoming.customType
           : upcoming.typeLabel;
       final statusLabel = donationStatusLabel(upcoming.status, widget.statuses);
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Material(
-          color: scheme.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: BorderSide(color: scheme.outlineVariant),
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => _openDonationDetail(upcoming),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Container(width: 4, color: scheme.primary),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: scheme.primaryContainer,
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.upcoming_outlined,
-                              size: 20,
-                              color: scheme.onPrimaryContainer,
-                            ),
+      return Material(
+        color: scheme.surface,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => _openDonationDetail(upcoming),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(width: 5, color: scheme.primary),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 52,
+                          height: 52,
+                          decoration: BoxDecoration(
+                            color: scheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(16),
                           ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Text(
-                                      'လာမည့် အလှူဒါန',
-                                      style: theme.textTheme.labelMedium
-                                          ?.copyWith(
-                                            color: scheme.primary,
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                    ),
-                                    StatusBadge(
-                                      status: upcoming.status,
-                                      label: statusLabel,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  upcoming.amount != null
-                                      ? '$typeTitle • ${burmeseNumber(upcoming.amount!)} ကျပ်'
-                                      : typeTitle,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
+                          child: Icon(
+                            Icons.upcoming_outlined,
+                            size: 24,
+                            color: scheme.onPrimaryContainer,
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    'လာမည့် အလှူဒါန',
+                                    style: theme.textTheme.labelLarge
+                                        ?.copyWith(
+                                          color: scheme.primary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                   ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  [
-                                    ?monasteryName,
-                                    if (upcoming.donorName.isNotEmpty)
-                                      upcoming.donorName,
-                                    dateLabel(when),
-                                  ].join(' · '),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
+                                  StatusBadge(
+                                    status: upcoming.status,
+                                    label: statusLabel,
                                   ),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                upcoming.amount != null
+                                    ? '$typeTitle • ${burmeseNumber(upcoming.amount!)} ကျပ်'
+                                    : typeTitle,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.bold,
                                 ),
-                              ],
-                            ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                [
+                                  ?monasteryName,
+                                  if (upcoming.donorName.isNotEmpty)
+                                    upcoming.donorName,
+                                  dateLabel(when),
+                                ].join(' · '),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
                           ),
-                          Icon(
-                            Icons.chevron_right,
-                            size: 20,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ],
-                      ),
+                        ),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 22,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -1020,16 +1035,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: _pickMonthYear,
                     child: Container(
+                      constraints: const BoxConstraints(minHeight: 48),
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: 14,
+                        vertical: 10,
                       ),
                       decoration: BoxDecoration(
                         color: softBg,
-                        borderRadius: BorderRadius.circular(12),
+                        borderRadius: BorderRadius.circular(16),
                         border: Border.all(color: scheme.outlineVariant),
                       ),
                       child: Row(
@@ -1045,7 +1061,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               ),
                             ),
                           ),
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 6),
                           Icon(
                             Icons.keyboard_arrow_down_rounded,
                             size: 20,
@@ -1057,16 +1073,31 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               IconButton(
                 tooltip: 'ယခင်လ',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                style: IconButton.styleFrom(
+                  backgroundColor: softBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed: month.year == 2000 && month.month == 1
                     ? null
                     : () => _shift(-1),
                 icon: const Icon(Icons.chevron_left),
               ),
+              const SizedBox(width: 6),
               IconButton(
                 tooltip: 'နောက်လ',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                style: IconButton.styleFrom(
+                  backgroundColor: softBg,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
                 onPressed: month.year == 2100 && month.month == 12
                     ? null
                     : () => _shift(1),
@@ -1085,7 +1116,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               builder: (context, constraints) {
                 final width = constraints.maxWidth / 7;
                 final cellHeight =
-                    MediaQuery.textScalerOf(context).scale(16) + 34;
+                    MediaQuery.textScalerOf(context).scale(16) + 36;
                 const weekdays = [
                   'Sun',
                   'Mon',
@@ -1430,16 +1461,10 @@ class _DayDonationsScreenState extends State<DayDonationsScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: dark
-                            ? [const Color(0xFF3A2414), scheme.surface]
-                            : [const Color(0xFFFFF7ED), scheme.surface],
-                      ),
-                      borderRadius: BorderRadius.circular(18),
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Row(
@@ -1648,12 +1673,12 @@ class _PendingDonationsScreenState extends State<PendingDonationsScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: dark
                           ? const Color(0xFF3B2A0A)
                           : const Color(0xFFFEF3C7),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(24),
                       border: Border.all(
                         color: dark
                             ? const Color(0xFF5C430F)
@@ -1885,16 +1910,10 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: dark
-                            ? [const Color(0xFF3A2414), scheme.surface]
-                            : [const Color(0xFFFFF7ED), scheme.surface],
-                      ),
-                      borderRadius: BorderRadius.circular(18),
+                      color: scheme.surface,
+                      borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: scheme.outlineVariant),
                     ),
                     child: Column(
@@ -1982,11 +2001,11 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                           ],
                         ),
                         if (_rows.isNotEmpty && grandTotal > 0) ...[
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
+                            borderRadius: BorderRadius.circular(10),
                             child: SizedBox(
-                              height: 10,
+                              height: 14,
                               child: Row(
                                 children: [
                                   for (var i = 0; i < _rows.length; i++)
@@ -2065,18 +2084,31 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                       ),
                   const SizedBox(height: 12),
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: scheme.surfaceContainerHighest.withValues(
                         alpha: 0.45,
                       ),
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(16),
                     ),
-                    child: Text(
-                      '※ ကပ်လှူပြီးစီး (Completed) ဖြစ်ပြီးသော အလှူများ၏ ပမာဏကိုသာ စုစုပေါင်းအလှူငွေတွင် ထည့်တွက်ထားပါသည်။ စောင့်ဆိုင်းဆဲနှင့် ပယ်ဖျက်ပြီး အလှူများ မပါဝင်ပါ။',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'ကပ်လှူပြီးစီး (Completed) ဖြစ်ပြီးသော အလှူများ၏ ပမာဏကိုသာ စုစုပေါင်းအလှူငွေတွင် ထည့်တွက်ထားပါသည်။ စောင့်ဆိုင်းဆဲနှင့် ပယ်ဖျက်ပြီး အလှူများ မပါဝင်ပါ။',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -2111,6 +2143,10 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
