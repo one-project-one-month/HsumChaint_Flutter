@@ -6,6 +6,170 @@ import '../../data/repositories/mobile_repository.dart';
 import 'common.dart';
 import 'donations_screen.dart';
 import 'donation_form.dart';
+import 'full_calendar_screen.dart';
+
+/// Donation statuses shown as calendar dots and tracked in day breakdowns.
+const List<int> trackedDonationStatuses = [
+  DonationStatus.pendingReview,
+  DonationStatus.accepted,
+  DonationStatus.scheduled,
+  DonationStatus.completed,
+];
+
+/// Returns all donations recorded on [day] in [summary].
+List<Donation> donationsOnDay(CalendarSummary summary, int day) => summary.days
+    .where((entry) => entry['day'] == day)
+    .expand(
+      (entry) => (entry['donations'] as List? ?? []).map(
+        (e) => Donation.fromJson(Json.from(e)),
+      ),
+    )
+    .toList();
+
+/// Opens the month-and-year picker sheet seeded with [month].
+Future<DateTime?> pickCalendarMonth(BuildContext context, DateTime month) {
+  var draftYear = month.year;
+  var draftMonth = month.month;
+  return showAppBottomSheet<DateTime>(
+    context: context,
+    title: 'လနှင့် နှစ် ရွေးချယ်ရန်',
+    builder: (sheetContext) => StatefulBuilder(
+      builder: (context, update) {
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final dark = theme.brightness == Brightness.dark;
+        final softBg = dark ? const Color(0xFF2D2520) : const Color(0xFFFFF7ED);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+              decoration: BoxDecoration(
+                color: softBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: scheme.outlineVariant),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    tooltip: 'ယခင်နှစ်',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: draftYear <= 2000
+                        ? null
+                        : () => update(() => draftYear--),
+                    icon: const Icon(Icons.chevron_left),
+                  ),
+                  Text(
+                    '${toBurmeseDigits('$draftYear')} ခုနှစ်',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'နောက်နှစ်',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    onPressed: draftYear >= 2100
+                        ? null
+                        : () => update(() => draftYear++),
+                    icon: const Icon(Icons.chevron_right),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+            GridView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: 3,
+                mainAxisSpacing: 8,
+                crossAxisSpacing: 8,
+                mainAxisExtent: 48,
+              ),
+              itemCount: burmeseMonths.length,
+              itemBuilder: (context, index) {
+                final m = index + 1;
+                final active = m == draftMonth;
+                return InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () =>
+                      Navigator.pop(sheetContext, DateTime(draftYear, m)),
+                  child: Container(
+                    alignment: Alignment.center,
+                    constraints: const BoxConstraints(minHeight: 48),
+                    decoration: BoxDecoration(
+                      color: active ? scheme.primary : scheme.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: active ? scheme.primary : scheme.outlineVariant,
+                      ),
+                    ),
+                    child: Text(
+                      burmeseMonths[index],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: active ? scheme.onPrimary : scheme.onSurface,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: () {
+                      final now = DateTime.now();
+                      Navigator.pop(
+                        sheetContext,
+                        DateTime(now.year, now.month),
+                      );
+                    },
+                    child: const Text('ယခုလသို့'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(
+                      sheetContext,
+                      DateTime(draftYear, draftMonth),
+                    ),
+                    child: const Text('အတည်ပြုမည်'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        );
+      },
+    ),
+  );
+}
 
 class CalendarScreen extends StatefulWidget {
   final MobileRepository repo;
@@ -65,151 +229,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _pickMonthYear() async {
-    var draftYear = month.year;
-    var draftMonth = month.month;
-    final picked = await showAppBottomSheet<DateTime>(
-      context: context,
-      title: 'လနှင့် နှစ် ရွေးချယ်ရန်',
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, update) {
-          final theme = Theme.of(context);
-          final scheme = theme.colorScheme;
-          final dark = theme.brightness == Brightness.dark;
-          final softBg = dark
-              ? const Color(0xFF2D2520)
-              : const Color(0xFFFFF7ED);
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                decoration: BoxDecoration(
-                  color: softBg,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    IconButton(
-                      tooltip: 'ယခင်နှစ်',
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      onPressed: draftYear <= 2000
-                          ? null
-                          : () => update(() => draftYear--),
-                      icon: const Icon(Icons.chevron_left),
-                    ),
-                    Text(
-                      '${toBurmeseDigits('$draftYear')} ခုနှစ်',
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'နောက်နှစ်',
-                      constraints: const BoxConstraints(
-                        minWidth: 48,
-                        minHeight: 48,
-                      ),
-                      onPressed: draftYear >= 2100
-                          ? null
-                          : () => update(() => draftYear++),
-                      icon: const Icon(Icons.chevron_right),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              GridView.builder(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 3,
-                  mainAxisSpacing: 8,
-                  crossAxisSpacing: 8,
-                  mainAxisExtent: 48,
-                ),
-                itemCount: burmeseMonths.length,
-                itemBuilder: (context, index) {
-                  final m = index + 1;
-                  final active = m == draftMonth;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () =>
-                        Navigator.pop(sheetContext, DateTime(draftYear, m)),
-                    child: Container(
-                      alignment: Alignment.center,
-                      constraints: const BoxConstraints(minHeight: 48),
-                      decoration: BoxDecoration(
-                        color: active ? scheme.primary : scheme.surface,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: active
-                              ? scheme.primary
-                              : scheme.outlineVariant,
-                        ),
-                      ),
-                      child: Text(
-                        burmeseMonths[index],
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelLarge?.copyWith(
-                          color: active ? scheme.onPrimary : scheme.onSurface,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  );
-                },
-              ),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      onPressed: () {
-                        final now = DateTime.now();
-                        Navigator.pop(
-                          sheetContext,
-                          DateTime(now.year, now.month),
-                        );
-                      },
-                      child: const Text('ယခုလသို့'),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                      ),
-                      onPressed: () => Navigator.pop(
-                        sheetContext,
-                        DateTime(draftYear, draftMonth),
-                      ),
-                      child: const Text('အတည်ပြုမည်'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
-      ),
-    );
+    final picked = await pickCalendarMonth(context, month);
     if (picked == null || !mounted) return;
     if (picked.year == month.year && picked.month == month.month) return;
     setState(() {
@@ -313,14 +333,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Future<void> _openDayScreen(int day, CalendarSummary summary) async {
     final date = DateTime(month.year, month.month, day);
-    final dayDonations = summary.days
-        .where((entry) => entry['day'] == day)
-        .expand(
-          (entry) => (entry['donations'] as List? ?? []).map(
-            (e) => Donation.fromJson(Json.from(e)),
-          ),
-        )
-        .toList();
+    final dayDonations = donationsOnDay(summary, day);
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => DayDonationsScreen(
@@ -330,6 +343,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
           user: widget.user,
           mine: widget.mine,
           statuses: widget.statuses,
+        ),
+      ),
+    );
+    if (changed == true && mounted) _reload();
+  }
+
+  Future<void> _openFullCalendar(CalendarSummary summary, {int? day}) async {
+    final now = DateTime.now();
+    final initialDay =
+        day ??
+        (month.year == now.year && month.month == now.month ? now.day : 1);
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => FullCalendarScreen(
+          initialMonth: month,
+          initialDay: initialDay,
+          initialSummary: summary,
+          repo: widget.repo,
+          user: widget.user,
+          mine: widget.mine,
+          statuses: widget.statuses,
+          monasteryId: monasteryId,
+          status: status,
         ),
       ),
     );
@@ -1040,238 +1076,231 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final softBg = dark ? const Color(0xFF2D2520) : const Color(0xFFFFF7ED);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        border: Border.all(color: scheme.outlineVariant),
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: scheme.outlineVariant),
         borderRadius: BorderRadius.circular(24),
       ),
-      child: Column(
-        children: [
-          if (refreshing)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 8),
-              child: ClipRRect(
-                borderRadius: BorderRadius.all(Radius.circular(2)),
-                child: LinearProgressIndicator(minHeight: 2),
-              ),
-            ),
-          Row(
+      child: InkWell(
+        excludeFromSemantics: true,
+        borderRadius: BorderRadius.circular(24),
+        onTap: hideData ? null : () => _openFullCalendar(summary),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
             children: [
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: _pickMonthYear,
-                    child: Container(
-                      constraints: const BoxConstraints(minHeight: 48),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: softBg,
+              if (refreshing)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.all(Radius.circular(2)),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  ),
+                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: scheme.outlineVariant),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  burmeseMonthYear(month),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                Text(
-                                  myanmarMonthHeader(month),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
+                        onTap: _pickMonthYear,
+                        child: Container(
+                          constraints: const BoxConstraints(minHeight: 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
                           ),
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 20,
-                            color: scheme.primary,
+                          decoration: BoxDecoration(
+                            color: softBg,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: scheme.outlineVariant),
                           ),
-                        ],
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      burmeseMonthYear(month),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.titleMedium
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                    ),
+                                    Text(
+                                      myanmarMonthHeader(month),
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 20,
+                                color: scheme.primary,
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton(
-                tooltip: 'ယခင်လ',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                style: IconButton.styleFrom(
-                  backgroundColor: softBg,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                  const SizedBox(width: 8),
+                  IconButton(
+                    tooltip: 'ယခင်လ',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: softBg,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: month.year == 2000 && month.month == 1
+                        ? null
+                        : () => _shift(-1),
+                    icon: const Icon(Icons.chevron_left),
                   ),
-                ),
-                onPressed: month.year == 2000 && month.month == 1
-                    ? null
-                    : () => _shift(-1),
-                icon: const Icon(Icons.chevron_left),
-              ),
-              const SizedBox(width: 6),
-              IconButton(
-                tooltip: 'နောက်လ',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                style: IconButton.styleFrom(
-                  backgroundColor: softBg,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: 'နောက်လ',
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: softBg,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: month.year == 2100 && month.month == 12
+                        ? null
+                        : () => _shift(1),
+                    icon: const Icon(Icons.chevron_right),
                   ),
-                ),
-                onPressed: month.year == 2100 && month.month == 12
-                    ? null
-                    : () => _shift(1),
-                icon: const Icon(Icons.chevron_right),
+                ],
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          GestureDetector(
-            onHorizontalDragEnd: (details) {
-              final velocity = details.primaryVelocity ?? 0;
-              if (velocity < -200) _shift(1);
-              if (velocity > 200) _shift(-1);
-            },
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final width = constraints.maxWidth / 7;
-                final cellHeight =
-                    MediaQuery.textScalerOf(context).scale(26) + 40;
-                const weekdays = [
-                  'Sun',
-                  'Mon',
-                  'Tue',
-                  'Wed',
-                  'Thu',
-                  'Fri',
-                  'Sat',
-                ];
-                return Column(
-                  children: [
-                    Row(
+              const SizedBox(height: 8),
+              GestureDetector(
+                onHorizontalDragEnd: (details) {
+                  final velocity = details.primaryVelocity ?? 0;
+                  if (velocity < -200) _shift(1);
+                  if (velocity > 200) _shift(-1);
+                },
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final width = constraints.maxWidth / 7;
+                    final cellHeight =
+                        MediaQuery.textScalerOf(context).scale(26) + 40;
+                    const weekdays = [
+                      'Sun',
+                      'Mon',
+                      'Tue',
+                      'Wed',
+                      'Thu',
+                      'Fri',
+                      'Sat',
+                    ];
+                    return Column(
                       children: [
-                        for (var idx = 0; idx < weekdays.length; idx++)
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 8),
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  weekdays[idx],
-                                  textAlign: TextAlign.center,
-                                  style: theme.textTheme.labelSmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                    color: scheme.onSurfaceVariant,
+                        Row(
+                          children: [
+                            for (var idx = 0; idx < weekdays.length; idx++)
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 8,
+                                  ),
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      weekdays[idx],
+                                      textAlign: TextAlign.center,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
+                          ],
+                        ),
+                        AnimatedSwitcher(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 200),
+                          child: Wrap(
+                            key: ValueKey('${month.year}-${month.month}'),
+                            children: [
+                              for (
+                                var i = 0;
+                                i < ((offset + days + 6) ~/ 7) * 7;
+                                i++
+                              )
+                                SizedBox(
+                                  width: width,
+                                  height: cellHeight,
+                                  child: i < offset || i >= offset + days
+                                      ? null
+                                      : _day(
+                                          i - offset + 1,
+                                          summary,
+                                          wide: wide,
+                                          hideData: hideData,
+                                        ),
+                                ),
+                            ],
                           ),
+                        ),
                       ],
-                    ),
-                    AnimatedSwitcher(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 200),
-                      child: Wrap(
-                        key: ValueKey('${month.year}-${month.month}'),
-                        children: [
-                          for (
-                            var i = 0;
-                            i < ((offset + days + 6) ~/ 7) * 7;
-                            i++
-                          )
-                            SizedBox(
-                              width: width,
-                              height: cellHeight,
-                              child: i < offset || i >= offset + days
-                                  ? null
-                                  : _day(
-                                      i - offset + 1,
-                                      summary,
-                                      wide: wide,
-                                      hideData: hideData,
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          const Divider(height: 20),
-          Wrap(
-            spacing: 12,
-            runSpacing: 8,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            alignment: WrapAlignment.spaceBetween,
-            children: [
-              TextButton.icon(
-                onPressed: () => _today(summary, wide),
-                icon: const Icon(Icons.today_outlined, size: 18),
-                label: const Text('ယနေ့'),
-              ),
-              for (final s in const [
-                DonationStatus.pendingReview,
-                DonationStatus.accepted,
-                DonationStatus.scheduled,
-                DonationStatus.completed,
-              ])
-                _dotLegend(
-                  donationStatusColors(context, s).dot,
-                  donationStatusLabel(s, widget.statuses),
+                    );
+                  },
                 ),
+              ),
+              const Divider(height: 20),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                alignment: WrapAlignment.spaceBetween,
+                children: [
+                  TextButton.icon(
+                    onPressed: () => _today(summary, wide),
+                    icon: const Icon(Icons.today_outlined, size: 18),
+                    label: const Text('ယနေ့'),
+                  ),
+                  TextButton(
+                    onPressed: hideData
+                        ? null
+                        : () => _openFullCalendar(summary),
+                    child: const Text('ပြက္ခဒိန်အပြည့်ကြည့်ရန် ›'),
+                  ),
+                ],
+              ),
             ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _dotLegend(Color color, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 7,
-        height: 7,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      ),
-      const SizedBox(width: 5),
-      Flexible(
-        child: Text(
-          label,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
           ),
         ),
       ),
-    ],
-  );
+    );
+  }
 
   Widget _day(
     int day,
@@ -1295,14 +1324,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 0,
                 (v, d) => v + ((d['donationsCount'] as num?)?.toInt() ?? 0),
               );
-    const trackedStatuses = [
-      DonationStatus.pendingReview,
-      DonationStatus.accepted,
-      DonationStatus.scheduled,
-      DonationStatus.completed,
-    ];
     final statusCounts = <int, int>{};
-    for (final s in trackedStatuses) {
+    for (final s in trackedDonationStatuses) {
       final n = dayDonations.where((d) => d['status'] == s).length;
       if (n > 0) statusCounts[s] = n;
     }
@@ -1319,8 +1342,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       if (wide) {
         setState(() => selectedDay = selected ? null : day);
       } else {
-        setState(() => selectedDay = day);
-        _openDayScreen(day, summary);
+        _openFullCalendar(summary, day: day);
       }
     }
 
