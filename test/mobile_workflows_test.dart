@@ -1940,11 +1940,8 @@ void main() {
         expect(tester.takeException(), isNull);
 
         if (scale == 1.0) {
-          // Legend shows all 4 status names
-          expect(find.text('စောင့်ဆိုင်းဆဲ'), findsWidgets);
-          expect(find.text('လက်ခံပြီး'), findsOneWidget);
-          expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsOneWidget);
-          expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
+          // Bottom link replaces the status legend on the calendar card
+          expect(find.text('ပြက္ခဒိန်အပြည့်ကြည့်ရန် ›'), findsOneWidget);
 
           // Day 6 semantics label includes both scheduled and completed counts
           final day6Node = find.bySemanticsLabel(

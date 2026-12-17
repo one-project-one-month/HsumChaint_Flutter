@@ -15,6 +15,7 @@ import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/features/mobile/donations_screen.dart';
+import 'package:hsum_chaint/features/mobile/full_calendar_screen.dart';
 import 'widget_test.dart' as fixtures;
 
 void main() {
@@ -50,14 +51,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(dayFinder);
     await tester.pumpAndSettle();
-    expect(find.byType(DayDonationsScreen), findsOneWidget);
+    expect(find.byType(FullCalendarScreen), findsOneWidget);
     expect(
       adapter.requests.where((r) => r.path.endsWith('/calendar')),
       hasLength(1),
     );
     await tester.tap(find.byTooltip('နောက်သို့'));
     await tester.pumpAndSettle();
-    expect(find.byType(DayDonationsScreen), findsNothing);
+    expect(find.byType(FullCalendarScreen), findsNothing);
     await tester.ensureVisible(find.text('ယနေ့'));
     await tester.tap(find.text('ယနေ့'));
     await tester.pumpAndSettle();
@@ -276,6 +277,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(find.text('ပြီးမြောက်ပြီး'), findsWidgets);
+    expect(find.text('ပြီးမြောက်ပြီး'), findsOneWidget);
   });
 }
