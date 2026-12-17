@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../core/utils/myanmar_date.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/models/user_model.dart';
 import '../../data/repositories/mobile_repository.dart';
@@ -679,8 +680,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
         .expand((d) => d['donations'] as List? ?? [])
         .where((d) => d['status'] == DonationStatus.pendingReview)
         .length;
-    final greenBg = dark ? const Color(0xFF143521) : const Color(0xFFDCFCE7);
-    final greenText = dark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
     final greenDot = dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
     final amberBg = dark ? const Color(0xFF3B2A0A) : const Color(0xFFFEF3C7);
     final amberBorder = dark
@@ -719,7 +718,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   Flexible(
                     child: Text(
                       selectedMonastery == null
-                          ? 'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူငွေ'
+                          ? 'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ'
                           : '${selectedMonastery.name} • ကပ်လှူပြီးစီး',
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
@@ -731,24 +730,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ],
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: greenBg,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  'ကပ်လှူပြီး ${burmeseNumber(summary.completedCount)} ခု',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: greenText,
-                    fontFeatures: [const FontFeature.tabularFigures()],
-                  ),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 6),
@@ -759,14 +740,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: burmeseNumber(summary.amount),
+                    text: burmeseNumber(summary.completedCount),
                     style: theme.textTheme.headlineMedium?.copyWith(
                       fontWeight: FontWeight.bold,
                       fontFeatures: [const FontFeature.tabularFigures()],
                     ),
                   ),
                   TextSpan(
-                    text: ' ကျပ်',
+                    text: ' ခု',
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.w500,
@@ -1094,13 +1075,27 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Flexible(
-                            child: Text(
-                              burmeseMonthYear(month),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  burmeseMonthYear(month),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  myanmarMonthHeader(month),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                           const SizedBox(width: 6),
@@ -1158,7 +1153,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               builder: (context, constraints) {
                 final width = constraints.maxWidth / 7;
                 final cellHeight =
-                    MediaQuery.textScalerOf(context).scale(16) + 36;
+                    MediaQuery.textScalerOf(context).scale(26) + 40;
                 const weekdays = [
                   'Sun',
                   'Mon',
@@ -1347,11 +1342,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
           )
         : const BorderSide(color: Colors.transparent);
 
+    final mm = myanmarDateFromGregorian(DateTime(month.year, month.month, day));
     return Semantics(
       button: true,
       selected: selected,
       label:
-          '${burmeseDayMonth(DateTime(month.year, month.month, day))} · ${burmeseNumber(count)} လှူဒါန်းမှု',
+          '${burmeseDayMonth(DateTime(month.year, month.month, day))} (${mm.fullLabel}) · ${burmeseNumber(count)} လှူဒါန်းမှု',
       excludeSemantics: true,
       onTap: hideData ? null : onTapDay,
       child: Padding(
@@ -1381,7 +1377,26 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    mm.shortLabel,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: mm.isSabbath
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: selected
+                          ? scheme.onPrimary
+                          : (mm.isSabbath
+                                ? scheme.primary
+                                : scheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
                 if (hasPending || hasConfirmed)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -1471,13 +1486,6 @@ class _DayDonationsScreenState extends State<DayDonationsScreen> {
     final completedDonations = widget.donations
         .where((d) => d.status == DonationStatus.completed)
         .toList();
-    final totalAmount = completedDonations.fold<num>(
-      0,
-      (sum, d) => sum + (d.amount ?? 0),
-    );
-    final hasAnyCompletedAmount = completedDonations.any(
-      (d) => d.amount != null,
-    );
     final pendingCount = widget.donations
         .where((d) => d.status == DonationStatus.pendingReview)
         .length;
@@ -1530,66 +1538,70 @@ class _DayDonationsScreenState extends State<DayDonationsScreen> {
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(color: scheme.outlineVariant),
                     ),
-                    child: Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'ယနေ့ ကပ်လှူပြီးစီး အလှူငွေ',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                completedDonations.isEmpty &&
-                                        widget.donations.isNotEmpty
-                                    ? 'ကပ်လှူပြီးစီး မရှိသေးပါ'
-                                    : (completedDonations.isNotEmpty &&
-                                              !hasAnyCompletedAmount
-                                          ? 'အလှူငွေ မသတ်မှတ်ထားပါ'
-                                          : '${burmeseNumber(totalAmount)} ကျပ်'),
-                                style:
-                                    ((completedDonations.isEmpty &&
-                                                    widget
-                                                        .donations
-                                                        .isNotEmpty) ||
-                                                (completedDonations
-                                                        .isNotEmpty &&
-                                                    !hasAnyCompletedAmount)
-                                            ? theme.textTheme.titleMedium
-                                            : theme.textTheme.headlineSmall)
-                                        ?.copyWith(
-                                          fontWeight: FontWeight.bold,
-                                          fontFeatures: [
-                                            const FontFeature.tabularFigures(),
-                                          ],
-                                        ),
-                              ),
-                            ],
+                        Text(
+                          myanmarDateFromGregorian(widget.date).fullLabel,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                        const SizedBox(height: 12),
+                        Row(
                           children: [
-                            Text(
-                              '${burmeseNumber(widget.donations.length)} ခု',
-                              style: theme.textTheme.titleMedium?.copyWith(
-                                fontWeight: FontWeight.bold,
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'ဤနေ့ ကပ်လှူပြီးစီး အလှူ',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    completedDonations.isEmpty &&
+                                            widget.donations.isNotEmpty
+                                        ? 'ကပ်လှူပြီးစီး မရှိသေးပါ'
+                                        : '${burmeseNumber(completedDonations.length)} ခု',
+                                    style:
+                                        (completedDonations.isEmpty &&
+                                                    widget.donations.isNotEmpty
+                                                ? theme.textTheme.titleMedium
+                                                : theme.textTheme.headlineSmall)
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              fontFeatures: [
+                                                const FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                  ),
+                                ],
                               ),
                             ),
-                            if (widget.user.isMonk && pendingCount > 0)
-                              Text(
-                                'စောင့်ဆိုင်းဆဲ ${burmeseNumber(pendingCount)} ခု',
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: dark
-                                      ? const Color(0xFFFCD34D)
-                                      : const Color(0xFF92400E),
-                                  fontWeight: FontWeight.w600,
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  '${burmeseNumber(widget.donations.length)} ခု',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
                                 ),
-                              ),
+                                if (widget.user.isMonk && pendingCount > 0)
+                                  Text(
+                                    'စောင့်ဆိုင်းဆဲ ${burmeseNumber(pendingCount)} ခု',
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: dark
+                                          ? const Color(0xFFFCD34D)
+                                          : const Color(0xFF92400E),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                              ],
+                            ),
                           ],
                         ),
                       ],
@@ -1882,30 +1894,33 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
   void initState() {
     super.initState();
     if (widget.summary.monasteryBreakdown.isNotEmpty) {
-      _rows = widget.summary.monasteryBreakdown;
+      _rows = List.of(widget.summary.monasteryBreakdown);
     } else {
       // Fallback grouping if summary came from a test fixture without breakdown
       final grouped = <int, List<Donation>>{};
       for (final d in widget.completedDonations) {
         grouped.putIfAbsent(d.monasteryId, () => []).add(d);
       }
-      _rows =
-          grouped.entries.map((e) {
-            final matched = widget.mine.where((m) => m.id == e.key).firstOrNull;
-            return MonasteryBreakdown(
-              monasterySpaceId: e.key,
-              monasteryName:
-                  matched?.name ?? 'ကျောင်းတိုက် ${burmeseNumber(e.key)}',
-              completedCount: e.value.length,
-              completedAmount: e.value.fold<num>(
-                0,
-                (sum, d) => sum + (d.amount ?? 0),
-              ),
-            );
-          }).toList()..sort(
-            (a, b) => b.completedAmount.compareTo(a.completedAmount),
-          );
+      _rows = grouped.entries.map((e) {
+        final matched = widget.mine.where((m) => m.id == e.key).firstOrNull;
+        return MonasteryBreakdown(
+          monasterySpaceId: e.key,
+          monasteryName:
+              matched?.name ?? 'ကျောင်းတိုက် ${burmeseNumber(e.key)}',
+          completedCount: e.value.length,
+          completedAmount: e.value.fold<num>(
+            0,
+            (sum, d) => sum + (d.amount ?? 0),
+          ),
+        );
+      }).toList();
     }
+    _rows.sort((a, b) {
+      final byCount = b.completedCount.compareTo(a.completedCount);
+      return byCount != 0
+          ? byCount
+          : a.monasteryName.compareTo(b.monasteryName);
+    });
     if (_rows.isNotEmpty) {
       _expandedMonasteryId = _rows.first.monasterySpaceId;
     }
@@ -1934,9 +1949,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final greenBg = dark ? const Color(0xFF143521) : const Color(0xFFDCFCE7);
     final greenText = dark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
-    final grandTotal = _rows.fold<num>(0, (s, r) => s + r.completedAmount);
     final grandCount = _rows.fold<int>(0, (s, r) => s + r.completedCount);
 
     return PopScope<bool>(
@@ -1955,7 +1968,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'ကျောင်းတိုက်အလိုက် အလှူငွေ အသေးစိတ်',
+                'ကျောင်းတိုက်အလိုက် အလှူအသေးစိတ်',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               Text(
@@ -1992,7 +2005,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူငွေ',
+                                    'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                       fontWeight: FontWeight.w600,
@@ -2006,7 +2019,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                                       TextSpan(
                                         children: [
                                           TextSpan(
-                                            text: burmeseNumber(grandTotal),
+                                            text: burmeseNumber(grandCount),
                                             style: theme.textTheme.headlineSmall
                                                 ?.copyWith(
                                                   fontWeight: FontWeight.bold,
@@ -2016,7 +2029,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                                                 ),
                                           ),
                                           TextSpan(
-                                            text: ' ကျပ်',
+                                            text: ' ခု',
                                             style: theme.textTheme.bodyMedium
                                                 ?.copyWith(
                                                   color:
@@ -2030,41 +2043,9 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                                 ],
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              decoration: BoxDecoration(
-                                color: greenBg,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Text(
-                                    'ကပ်လှူပြီး',
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      color: greenText,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    '${burmeseNumber(grandCount)} ခု',
-                                    style: theme.textTheme.titleSmall?.copyWith(
-                                      color: greenText,
-                                      fontWeight: FontWeight.bold,
-                                      fontFeatures: [
-                                        const FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
                           ],
                         ),
-                        if (_rows.isNotEmpty && grandTotal > 0) ...[
+                        if (_rows.isNotEmpty && grandCount > 0) ...[
                           const SizedBox(height: 16),
                           ClipRRect(
                             borderRadius: BorderRadius.circular(10),
@@ -2073,11 +2054,9 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                               child: Row(
                                 children: [
                                   for (var i = 0; i < _rows.length; i++)
-                                    if (_rows[i].completedAmount > 0)
+                                    if (_rows[i].completedCount > 0)
                                       Expanded(
-                                        flex: (_rows[i].completedAmount * 100)
-                                            .round()
-                                            .clamp(1, 100000000),
+                                        flex: _rows[i].completedCount,
                                         child: Container(
                                           color: _palette[i % _palette.length],
                                         ),
@@ -2105,7 +2084,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      '${_rows[i].monasteryName} (${burmeseNumber((_rows[i].completedAmount / grandTotal * 100).round())}%)',
+                                      '${_rows[i].monasteryName} (${burmeseNumber((_rows[i].completedCount / grandCount * 100).round())}%)',
                                       style: theme.textTheme.labelSmall
                                           ?.copyWith(
                                             color: scheme.onSurfaceVariant,
@@ -2121,9 +2100,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    widget.user.isMonk
-                        ? 'ကျောင်းတိုက်အလိုက် ဝင်ငွေခွဲခြမ်းစိတ်ဖြာချက် (${burmeseNumber(_rows.length)} ကျောင်း)'
-                        : 'ကျောင်းတိုက်အလိုက် လှူဒါန်းမှု အသေးစိတ် (${burmeseNumber(_rows.length)} ကျောင်း)',
+                    'ကျောင်းတိုက်အလိုက် လှူဒါန်းမှု အသေးစိတ် (${burmeseNumber(_rows.length)} ကျောင်း)',
                     style: theme.textTheme.labelLarge?.copyWith(
                       color: scheme.onSurfaceVariant,
                       fontWeight: FontWeight.bold,
@@ -2135,7 +2112,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                       icon: Icons.bar_chart_outlined,
                       title: 'ယခုလအတွက် ကပ်လှူပြီးစီး အလှူမရှိသေးပါ',
                       description:
-                          'အလှူများ ကပ်လှူပြီးစီး (Completed) ဖြစ်ပြီးပါက ကျောင်းတိုက်အလိုက် အသေးစိတ်ကို ဤနေရာတွင် ကြည့်ရှုနိုင်ပါမည်။',
+                          'အလှူများ ကပ်လှူပြီးစီး ဖြစ်ပြီးပါက ကျောင်းတိုက်အလိုက် အသေးစိတ်ကို ဤနေရာတွင် ကြည့်ရှုနိုင်ပါမည်။',
                     )
                   else
                     for (var i = 0; i < _rows.length; i++)
@@ -2143,7 +2120,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                         context,
                         row: _rows[i],
                         color: _palette[i % _palette.length],
-                        grandTotal: grandTotal,
+                        grandCount: grandCount,
                         greenText: greenText,
                       ),
                   const SizedBox(height: 12),
@@ -2166,7 +2143,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'ကပ်လှူပြီးစီး (Completed) ဖြစ်ပြီးသော အလှူများ၏ ပမာဏကိုသာ စုစုပေါင်းအလှူငွေတွင် ထည့်တွက်ထားပါသည်။ စောင့်ဆိုင်းဆဲနှင့် ပယ်ဖျက်ပြီး အလှူများ မပါဝင်ပါ။',
+                            'ကပ်လှူပြီးစီးသော အလှူအရေအတွက်ကိုသာ ထည့်တွက်ထားပါသည်။ အခြားအခြေအနေရှိ အလှူများ မပါဝင်ပါ။',
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -2188,13 +2165,13 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
     BuildContext context, {
     required MonasteryBreakdown row,
     required Color color,
-    required num grandTotal,
+    required num grandCount,
     required Color greenText,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final pct = grandTotal > 0
-        ? (row.completedAmount / grandTotal).clamp(0.0, 1.0)
+    final pct = grandCount > 0
+        ? (row.completedCount / grandCount).clamp(0.0, 1.0)
         : 0.0;
     final pctInt = (pct * 100).round();
     final expanded = _expandedMonasteryId == row.monasterySpaceId;
@@ -2277,7 +2254,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '${burmeseNumber(row.completedAmount)} ကျပ်',
+                            '${burmeseNumber(row.completedCount)} ခု',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
                               fontFeatures: [
@@ -2287,7 +2264,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'ကပ်လှူပြီး ${burmeseNumber(row.completedCount)} ခု${grandTotal > 0 ? ' • ${burmeseNumber(pctInt)}%' : ''}',
+                            grandCount > 0 ? '${burmeseNumber(pctInt)}%' : '—',
                             style: theme.textTheme.labelSmall?.copyWith(
                               color: greenText,
                               fontWeight: FontWeight.w600,
@@ -2297,7 +2274,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                       ),
                     ],
                   ),
-                  if (grandTotal > 0) ...[
+                  if (grandCount > 0) ...[
                     const SizedBox(height: 10),
                     ClipRRect(
                       borderRadius: BorderRadius.circular(6),

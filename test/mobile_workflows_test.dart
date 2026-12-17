@@ -1422,4 +1422,201 @@ void main() {
       expect(statuses.map((s) => s.label).toList(), donationStatuses);
     },
   );
+
+  testWidgets(
+    'calendar summary card shows completed count only, including 0 for pending-only month',
+    (tester) async {
+      // Arrange: one donation of each status (0..5), only 1 completed
+      final adapterAll = FakeAdapter((req) {
+        if (req.path.contains('upcoming')) return ok(null);
+        return ok({
+          'totalDonationsCount': 6,
+          'totalAmount': 95000,
+          'completedDonationsCount': 1,
+          'days': [
+            {
+              'day': 5,
+              'donationsCount': 6,
+              'donations': [
+                for (var s = 0; s < 6; s++)
+                  {
+                    'id': s + 1,
+                    'donorId': 1,
+                    'monasterySpaceId': 4,
+                    'donationType': 0,
+                    'status': s,
+                    'amount': 10000,
+                  },
+              ],
+            },
+          ],
+        });
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: CalendarScreen(
+              repo: MobileRepository(service(adapterAll)),
+              user: monk,
+              mine: mine,
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text('ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ'), findsOneWidget);
+      expect(find.text('၁ ခု'), findsOneWidget);
+      expect(find.textContaining('၉၅,၀၀၀'), findsNothing);
+
+      // Arrange: pending-only month
+      final adapterPending = FakeAdapter((req) {
+        if (req.path.contains('upcoming')) return ok(null);
+        return ok({
+          'totalDonationsCount': 2,
+          'totalAmount': 20000,
+          'completedDonationsCount': 0,
+          'days': [
+            {
+              'day': 6,
+              'donationsCount': 2,
+              'donations': [
+                {
+                  'id': 11,
+                  'donorId': 1,
+                  'monasterySpaceId': 4,
+                  'donationType': 0,
+                  'status': DonationStatus.pendingReview,
+                  'amount': 10000,
+                },
+              ],
+            },
+          ],
+        });
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: CalendarScreen(
+              key: const ValueKey('pending-only'),
+              repo: MobileRepository(service(adapterPending)),
+              user: monk,
+              mine: mine,
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('၀ ခု'), findsWidgets);
+    },
+  );
+
+  testWidgets(
+    'day screen and monastery breakdown agree on completed count and sort by count',
+    (tester) async {
+      // Arrange: Monastery 4 has 2 completed (10,000 total), Monastery 5 has 1 completed (50,000 total)
+      final donations = [
+        Donation.fromJson(const {
+          'id': 1,
+          'donorId': 1,
+          'monasterySpaceId': 4,
+          'donationType': 0,
+          'status': DonationStatus.completed,
+          'amount': 5000,
+        }),
+        Donation.fromJson(const {
+          'id': 2,
+          'donorId': 1,
+          'monasterySpaceId': 4,
+          'donationType': 0,
+          'status': DonationStatus.completed,
+          'amount': 5000,
+        }),
+        Donation.fromJson(const {
+          'id': 3,
+          'donorId': 1,
+          'monasterySpaceId': 5,
+          'donationType': 0,
+          'status': DonationStatus.completed,
+          'amount': 50000,
+        }),
+      ];
+      final summary = CalendarSummary(
+        3,
+        60000,
+        const [],
+        completedCount: 3,
+        monasteryBreakdown: const [
+          MonasteryBreakdown(
+            monasterySpaceId: 5,
+            monasteryName: 'ကျောင်းငယ်',
+            completedCount: 1,
+            completedAmount: 50000,
+          ),
+          MonasteryBreakdown(
+            monasterySpaceId: 4,
+            monasteryName: 'ကျောင်းကြီး',
+            completedCount: 2,
+            completedAmount: 10000,
+          ),
+        ],
+      );
+      final adapter = FakeAdapter((_) => ok(null));
+      final repo = MobileRepository(service(adapter));
+
+      // Act: DayDonationsScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: DayDonationsScreen(
+            date: DateTime(2026, 12, 17),
+            donations: donations,
+            repo: repo,
+            user: monk,
+            mine: mine,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert DayDonationsScreen
+      expect(find.text('ဤနေ့ ကပ်လှူပြီးစီး အလှူ'), findsOneWidget);
+      expect(find.text('၃ ခု'), findsWidgets);
+
+      // Act: MonasteryBreakdownScreen
+      const breakdownMine = [
+        Monastery(id: 4, name: 'ကျောင်းကြီး'),
+        Monastery(id: 5, name: 'ကျောင်းငယ်'),
+      ];
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MonasteryBreakdownScreen(
+            month: DateTime(2026, 12),
+            summary: summary,
+            completedDonations: donations,
+            repo: repo,
+            user: monk,
+            mine: breakdownMine,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert MonasteryBreakdownScreen: 3 total, and ကျောင်းကြီး (count 2) comes before ကျောင်းငယ် (count 1)
+      expect(find.text('ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ'), findsOneWidget);
+      expect(find.text('၃ ခု'), findsWidgets);
+      final bigY = tester.getTopLeft(find.text('ကျောင်းကြီး').last).dy;
+      final smallY = tester.getTopLeft(find.text('ကျောင်းငယ်').last).dy;
+      expect(bigY, lessThan(smallY));
+    },
+  );
 }
