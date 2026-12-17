@@ -165,6 +165,21 @@ class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: base.colorScheme.primary,
+        headerForegroundColor: base.colorScheme.onPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: surface,
+        dialHandColor: base.colorScheme.primary,
+        dialBackgroundColor: base.colorScheme.surfaceContainerHighest,
+        hourMinuteColor: base.colorScheme.surfaceContainerHighest,
+        hourMinuteTextColor: base.colorScheme.onSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
       popupMenuTheme: PopupMenuThemeData(
         color: surface,
         surfaceTintColor: Colors.transparent,

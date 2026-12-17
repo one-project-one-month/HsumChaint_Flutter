@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
+import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart' hide fail;
 import 'package:get/get.dart';
@@ -667,7 +669,7 @@ void main() {
             donation: pendingDonation,
             repo: MobileRepository(service(adapter)),
             user: monk,
-            mine: const [testMonastery],
+            mine: [testMonastery],
             onChanged: () => changed = true,
           ),
         ),
@@ -722,7 +724,7 @@ void main() {
             donation: scheduledDonation,
             repo: MobileRepository(service(adapter)),
             user: donor,
-            mine: const [testMonastery],
+            mine: [testMonastery],
             onChanged: () {},
           ),
         ),
@@ -782,7 +784,7 @@ void main() {
           body: DonationsScreen(
             repo: MobileRepository(service(adapter)),
             user: donor,
-            mine: const [testMonastery],
+            mine: [testMonastery],
             onChanged: () {},
           ),
         ),
@@ -796,5 +798,220 @@ void main() {
     expect(cardA.dy, closeTo(cardB.dy, 1));
     expect(cardB.dx, greaterThan(cardA.dx));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'monk donations screen starts on all monasteries without monasterySpaceId',
+    (tester) async {
+      // Arrange
+      final adapter = QueueAdapter(
+        (_) => okJson({
+          'items': const [],
+          'pagination': {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 15,
+          },
+        }),
+      );
+
+      // Act
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              repo: MobileRepository(service(adapter)),
+              user: monk,
+              mine: [testMonastery],
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(adapter.requests, isNotEmpty);
+      expect(
+        adapter.requests.first.queryParameters.containsKey('monasterySpaceId'),
+        isFalse,
+      );
+    },
+  );
+
+  testWidgets(
+    'notifications navigate by type: donation with monastery text -> /donations, invitation -> /monasteries',
+    (tester) async {
+      // Arrange
+      final navigated = <String>[];
+      final adapter = QueueAdapter((req) {
+        if (req.path.contains('/notifications/feed')) {
+          return okJson({
+            'items': [
+              {
+                'id': 1,
+                'type': 1,
+                'title': 'အလှူအသစ်',
+                'message': 'ကျောင်းတိုက်သို့ အလှူအသစ်ရောက်ရှိပါသည်',
+                'isRead': true,
+              },
+              {
+                'id': 2,
+                'type': 0,
+                'title': 'ဖိတ်ကြားချက်',
+                'message': 'ကျောင်းတိုက်သို့ ဖိတ်ကြားထားပါသည်',
+                'isRead': true,
+              },
+            ],
+            'pagination': {
+              'nextCursor': null,
+              'hasNextPage': false,
+              'pageSize': 15,
+            },
+          });
+        }
+        return okJson(null);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: NotificationsScreen(
+              repo: MobileRepository(service(adapter)),
+              userId: 1,
+              onChanged: () {},
+              onNavigate: navigated.add,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Act
+      await tester.tap(find.text('အလှူအသစ်'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ဖိတ်ကြားချက်'));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(navigated, ['/donations', '/monasteries']);
+    },
+  );
+
+  testWidgets(
+    'reject button opens dedicated reject sheet without accept and sends status 4 with reason',
+    (tester) async {
+      // Arrange
+      final adapter = QueueAdapter((_) => okJson(null));
+      final donation = Donation.fromJson(const {
+        'id': 42,
+        'donorId': 1,
+        'monasterySpaceId': 1,
+        'donationType': 0,
+        'status': 0,
+        'amount': 10000,
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationCard(
+              donation: donation,
+              mine: [testMonastery],
+              repo: MobileRepository(service(adapter)),
+              user: monk,
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+
+      // Act: open reject sheet and cancel
+      await tester.tap(find.widgetWithText(OutlinedButton, 'ငြင်းပယ်မည်'));
+      await tester.pumpAndSettle();
+
+      // Assert: no Accept button, then cancel sends nothing
+      expect(find.text('အလှူကို ငြင်းပယ်ရန်'), findsOneWidget);
+      expect(find.text('လက်ခံရန်'), findsNothing);
+      await tester.tap(find.text('မလုပ်တော့ပါ'));
+      await tester.pumpAndSettle();
+      expect(adapter.requests, isEmpty);
+
+      // Act: open reject sheet, enter reason, confirm
+      await tester.tap(find.widgetWithText(OutlinedButton, 'ငြင်းပယ်မည်'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'နေ့ရက် မအားလပ်ပါ');
+      await tester.tap(find.widgetWithText(FilledButton, 'ငြင်းပယ်မည်'));
+      await tester.pumpAndSettle();
+
+      // Assert: sends status 4 with reason
+      expect(adapter.requests, hasLength(1));
+      expect(adapter.requests.first.data, {
+        'status': 4,
+        'note': 'နေ့ရက် မအားလပ်ပါ',
+      });
+    },
+  );
+
+  testWidgets('bottom nav tabs and + button expose semantics tap action', (
+    tester,
+  ) async {
+    // Arrange
+    var tappedIndex = -1;
+    var createTapped = false;
+    final handle = tester.ensureSemantics();
+    addTearDown(handle.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          bottomNavigationBar: NotchedBottomNavBar(
+            items: const [
+              NavTabItem(
+                label: 'ပြက္ခဒိန်',
+                icon: Icons.calendar_today,
+                selectedIcon: Icons.calendar_today,
+              ),
+              NavTabItem(
+                label: 'အလှူများ',
+                icon: Icons.volunteer_activism,
+                selectedIcon: Icons.volunteer_activism,
+              ),
+            ],
+            currentIndex: 0,
+            onTap: (i) => tappedIndex = i,
+            canCreate: true,
+            createLabel: 'အလှူအသစ်တင်ရန်',
+            onCreate: () => createTapped = true,
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Act
+    final tabNode = tester.getSemantics(find.bySemanticsLabel('အလှူများ'));
+    final createNode = tester.getSemantics(
+      find.bySemanticsLabel('အလှူအသစ်တင်ရန်'),
+    );
+    expect(tabNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    expect(createNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      tabNode.id,
+      SemanticsAction.tap,
+    );
+    tester.binding.pipelineOwner.semanticsOwner!.performAction(
+      createNode.id,
+      SemanticsAction.tap,
+    );
+
+    // Assert
+    expect(tappedIndex, 1);
+    expect(createTapped, isTrue);
   });
 }

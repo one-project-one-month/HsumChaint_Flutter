@@ -93,8 +93,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openNotifications() async {
     final user = auth.currentUser.value;
     if (user == null) return;
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute<void>(
+    final target = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
         builder: (context) => Scaffold(
           appBar: AppBar(
             leading: IconButton(
@@ -115,6 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   repo: repo,
                   userId: int.parse(user.id),
                   onChanged: _loadUnread,
+                  onNavigate: (path) => Navigator.of(context).pop(path),
                 ),
               ),
             ),
@@ -122,7 +123,9 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
-    if (mounted) _loadUnread();
+    if (!mounted) return;
+    _loadUnread();
+    if (target != null) context.go(target);
   }
 
   Future<void> _createDonation() async {
@@ -198,8 +201,9 @@ class _HomeScreenState extends State<HomeScreen> {
             : const Duration(milliseconds: 150),
         switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeOut,
-        transitionBuilder: (child, animation) =>
-            reduceMotion ? child : FadeTransition(opacity: animation, child: child),
+        transitionBuilder: (child, animation) => reduceMotion
+            ? child
+            : FadeTransition(opacity: animation, child: child),
         child: KeyedSubtree(
           key: ValueKey('${widget.tab}-$_contentVersion'),
           child: switch (widget.tab) {
@@ -220,6 +224,7 @@ class _HomeScreenState extends State<HomeScreen> {
               repo: repo,
               userId: int.parse(user.id),
               onChanged: _loadUnread,
+              onNavigate: (path) => context.go(path),
             ),
             'profile' => ProfileScreen(repo: repo, auth: auth),
             _ => CalendarScreen(
@@ -274,9 +279,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: FadeTransition(opacity: anim, child: child),
                 ),
                 child: Icon(
-                  isDark
-                      ? Icons.light_mode_outlined
-                      : Icons.dark_mode_outlined,
+                  isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                   key: ValueKey(isDark),
                 ),
               ),
@@ -529,10 +532,15 @@ class NotchedBottomNavBar extends StatelessWidget {
           if (canCreate)
             Positioned(
               bottom:
-                  bottomGap + bottomInset + pillHeight - (fabSize - fabRise) + 2,
+                  bottomGap +
+                  bottomInset +
+                  pillHeight -
+                  (fabSize - fabRise) +
+                  2,
               child: Semantics(
                 button: true,
                 label: createLabel,
+                onTap: onCreatePressed,
                 excludeSemantics: true,
                 child: Tooltip(
                   message: createLabel,
@@ -620,6 +628,7 @@ class NotchedBottomNavItem extends StatelessWidget {
       button: true,
       selected: selected,
       label: label,
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -700,22 +709,14 @@ class _NotchedBarPainter extends CustomPainter {
     final r = (h / 2).clamp(20.0, 28.0);
     final cx = w / 2;
 
-    final path = Path()
-      ..moveTo(r, 0);
+    final path = Path()..moveTo(r, 0);
 
     if (hasNotch) {
       const notchHalf = 50.0;
       const notchDepth = 35.0;
       path
         ..lineTo(cx - notchHalf, 0)
-        ..cubicTo(
-          cx - notchHalf + 18,
-          0,
-          cx - 30,
-          notchDepth,
-          cx,
-          notchDepth,
-        )
+        ..cubicTo(cx - notchHalf + 18, 0, cx - 30, notchDepth, cx, notchDepth)
         ..cubicTo(
           cx + 30,
           notchDepth,

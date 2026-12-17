@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -67,6 +68,9 @@ class _MyAppState extends State<MyApp> {
       () => GetMaterialApp.router(
         debugShowCheckedModeBanner: false,
         title: 'Hsum Chaint',
+        locale: const Locale('my'),
+        supportedLocales: const [Locale('my'), Locale('en')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
         theme: AppTheme.lightTheme,
         darkTheme: AppTheme.darkTheme,
         themeMode: Get.find<ThemeController>().themeMode,

@@ -281,6 +281,7 @@ class _DonationFormState extends State<DonationForm> {
                                 initialDate: start,
                                 firstDate: DateTime(2000),
                                 lastDate: DateTime(2100, 12, 31),
+                                confirmText: 'ရွေးမည်',
                               );
                               if (date != null && mounted) {
                                 setState(() => start = date);
@@ -510,6 +511,7 @@ class _DonationFormState extends State<DonationForm> {
             final next = await showTimePicker(
               context: context,
               initialTime: value ?? const TimeOfDay(hour: 6, minute: 0),
+              confirmText: 'ရွေးမည်',
             );
             if (next == null || !mounted) return;
             if (type == 1 && next.hour >= 12) {

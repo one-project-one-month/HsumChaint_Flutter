@@ -40,9 +40,6 @@ class _DonationsScreenState extends State<DonationsScreen> {
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    if (widget.user.isMonk && widget.mine.isNotEmpty) {
-      monasteryId = widget.mine.first.id;
-    }
     _loadInitial();
   }
 

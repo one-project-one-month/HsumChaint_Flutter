@@ -304,11 +304,12 @@ Widget emptyMessage(
   String? description,
 }) => EmptyStateView(icon: icon, title: text, description: description);
 
-class LoadView<T> extends StatelessWidget {
+class LoadView<T> extends StatefulWidget {
   final Future<T> future;
   final VoidCallback retry;
   final Widget Function(T data) builder;
   final Widget Function()? skeleton;
+  final Widget Function(T previousData)? refreshingBuilder;
 
   const LoadView({
     super.key,
@@ -316,14 +317,29 @@ class LoadView<T> extends StatelessWidget {
     required this.retry,
     required this.builder,
     this.skeleton,
+    this.refreshingBuilder,
   });
 
   @override
+  State<LoadView<T>> createState() => _LoadViewState<T>();
+}
+
+class _LoadViewState<T> extends State<LoadView<T>> {
+  T? _lastData;
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<T>(
-    future: future,
+    future: widget.future,
     builder: (context, snapshot) {
+      if (snapshot.hasData) {
+        _lastData = snapshot.data;
+      }
       if (snapshot.connectionState == ConnectionState.waiting) {
-        return skeleton?.call() ?? const ShimmerSkeletonList();
+        final previous = _lastData;
+        if (widget.refreshingBuilder != null && previous != null) {
+          return widget.refreshingBuilder!(previous);
+        }
+        return widget.skeleton?.call() ?? const ShimmerSkeletonList();
       }
       if (snapshot.hasError) {
         final scheme = Theme.of(context).colorScheme;
@@ -366,7 +382,7 @@ class LoadView<T> extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: retry,
+                    onPressed: widget.retry,
                     icon: const Icon(Icons.refresh, size: 18),
                     label: const Text('ပြန်လည် ကြိုးစားမည်'),
                   ),
@@ -377,30 +393,45 @@ class LoadView<T> extends StatelessWidget {
         );
       }
       if (!snapshot.hasData) {
-        return skeleton?.call() ?? const ShimmerSkeletonList();
+        return widget.skeleton?.call() ?? const ShimmerSkeletonList();
       }
-      return builder(snapshot.data as T);
+      return widget.builder(snapshot.data as T);
     },
   );
 }
 
-Future<bool> confirmAction(BuildContext context, String title) async =>
+Future<bool> confirmAction(
+  BuildContext context,
+  String title, {
+  required String message,
+  required String confirmLabel,
+  bool destructive = false,
+}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: const Text('ဤလုပ်ဆောင်ချက်ကို အတည်ပြုပါသလား။'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('မလုပ်တော့ပါ'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('အတည်ပြုမည်'),
-          ),
-        ],
-      ),
+      builder: (context) {
+        final scheme = Theme.of(context).colorScheme;
+        return AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('မလုပ်တော့ပါ'),
+            ),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
+                    )
+                  : null,
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(confirmLabel),
+            ),
+          ],
+        );
+      },
     ) ??
     false;
 
@@ -437,12 +468,17 @@ Future<DateTime?> pickDateTime(
     initialDate: current,
     firstDate: DateTime(2000),
     lastDate: DateTime(2100, 12, 31),
+    confirmText: 'ရွေးမည်',
   );
   if (date == null || !context.mounted) return null;
   final initialTime = beforeNoonOnly && (initial == null || current.hour >= 12)
       ? const TimeOfDay(hour: 6, minute: 0)
       : TimeOfDay.fromDateTime(current);
-  final time = await showTimePicker(context: context, initialTime: initialTime);
+  final time = await showTimePicker(
+    context: context,
+    initialTime: initialTime,
+    confirmText: 'ရွေးမည်',
+  );
   if (time == null || !context.mounted) return null;
   if (beforeNoonOnly && time.hour >= 12) {
     ScaffoldMessenger.of(
@@ -810,8 +846,10 @@ Future<(int?, int?)?> showDonationFilters(
                 ),
                 const SizedBox(height: 24),
                 FilledButton(
-                  onPressed: () =>
-                      Navigator.pop(sheetContext, (draftMonastery, draftStatus)),
+                  onPressed: () => Navigator.pop(sheetContext, (
+                    draftMonastery,
+                    draftStatus,
+                  )),
                   child: const Text('ရလဒ်များ ပြရန်'),
                 ),
                 const SizedBox(height: 8),

@@ -30,6 +30,8 @@ dependencies:
   flutter_animate: ^4.5.2
   shared_preferences: ^2.5.4
   flutter_secure_storage: ^9.2.4
+  flutter_localizations:
+    sdk: flutter
 
 dev_dependencies:
   flutter_test:

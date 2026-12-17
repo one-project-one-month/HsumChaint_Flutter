@@ -302,7 +302,7 @@ class _DonationCardState extends State<DonationCard> {
                           color: scheme.error.withValues(alpha: 0.55),
                         ),
                       ),
-                      onPressed: busy ? null : () => _action('review'),
+                      onPressed: busy ? null : () => _action('reject'),
                       icon: const Icon(Icons.close, size: 18),
                       label: const Text('ငြင်းပယ်မည်'),
                     ),
@@ -403,6 +403,14 @@ class _DonationCardState extends State<DonationCard> {
         builder: (_) => const _ReviewSheet(),
       );
       if (body == null || !mounted) return;
+    } else if (action == 'reject') {
+      body = await showAppBottomSheet<Json>(
+        context: context,
+        title: 'အလှူကို ငြင်းပယ်ရန်',
+        builder: (_) =>
+            _RejectSheet(hasExistingNote: d.note?.trim().isNotEmpty ?? false),
+      );
+      if (body == null || !mounted) return;
     } else if (action == 'schedule') {
       final beforeNoon = d.type == 1;
       final pickup = await pickDateTime(
@@ -437,6 +445,17 @@ class _DonationCardState extends State<DonationCard> {
                 : action == 'cancel'
                 ? 'ဤလှူဒါန်းမှုကို ပယ်ဖျက်ရန်'
                 : 'ကပ်လှူပြီးစီးကြောင်း အတည်ပြုရန်',
+            message: action == 'delete'
+                ? 'မှတ်တမ်းအမှတ် #${d.id} ကို စာရင်းမှ ဖယ်ရှားပါမည်။'
+                : action == 'cancel'
+                ? 'မှတ်တမ်းအမှတ် #${d.id} အလှူကို ပယ်ဖျက်ပါမည်။'
+                : 'မှတ်တမ်းအမှတ် #${d.id} ကို ကပ်လှူပြီးစီးကြောင်း မှတ်သားပြီး စုစုပေါင်းစာရင်းသို့ ထည့်သွင်းပါမည်။',
+            confirmLabel: action == 'delete'
+                ? 'မှတ်တမ်းကို ဖျက်မည်'
+                : action == 'cancel'
+                ? 'အလှူကို ပယ်ဖျက်မည်'
+                : 'ကပ်လှူပြီးစီးမည်',
+            destructive: action == 'delete' || action == 'cancel',
           ) ||
           !mounted) {
         return;
@@ -445,11 +464,83 @@ class _DonationCardState extends State<DonationCard> {
     setState(() => busy = true);
     final ok = await runAction(
       context,
-      () => widget.repo.donationAction(d.id, action, body: body),
+      () => widget.repo.donationAction(
+        d.id,
+        action == 'reject' ? 'review' : action,
+        body: body,
+      ),
     );
     if (!mounted) return;
     setState(() => busy = false);
     if (ok) widget.onChanged();
+  }
+}
+
+class _RejectSheet extends StatefulWidget {
+  final bool hasExistingNote;
+  const _RejectSheet({this.hasExistingNote = false});
+  @override
+  State<_RejectSheet> createState() => _RejectSheetState();
+}
+
+class _RejectSheetState extends State<_RejectSheet> {
+  final note = TextEditingController();
+  @override
+  void dispose() {
+    note.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: note,
+          maxLines: 3,
+          decoration: const InputDecoration(
+            labelText: 'ငြင်းပယ်ရခြင်း အကြောင်းရင်း (ရွေးချယ်နိုင်သည်)',
+          ),
+        ),
+        if (widget.hasExistingNote) ...[
+          const SizedBox(height: 8),
+          Text(
+            'အကြောင်းရင်း ထည့်သွင်းပါက လက်ရှိ မှတ်ချက်ကို အစားထိုးပါမည်။',
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+          ),
+        ],
+        const SizedBox(height: 20),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('မလုပ်တော့ပါ'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: scheme.error,
+                  foregroundColor: scheme.onError,
+                ),
+                onPressed: () => Navigator.pop(context, {
+                  'status': 4,
+                  'note': note.text.trim(),
+                }),
+                child: const Text('ငြင်းပယ်မည်'),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
   }
 }
 
@@ -651,7 +742,12 @@ class _DonationDetailContent extends StatelessWidget {
             'အရေအတွက်',
             burmeseNumber(detail.quantity!),
           ),
-        _row(context, Icons.north_east, 'ကြိုယူချိန်', dateLabel(detail.pickup)),
+        _row(
+          context,
+          Icons.north_east,
+          'ကြိုယူချိန်',
+          dateLabel(detail.pickup),
+        ),
         _row(
           context,
           Icons.south_west,
@@ -672,12 +768,7 @@ class _DonationDetailContent extends StatelessWidget {
     );
   }
 
-  Widget _row(
-    BuildContext context,
-    IconData icon,
-    String label,
-    String value,
-  ) {
+  Widget _row(BuildContext context, IconData icon, String label, String value) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     return Padding(
@@ -898,6 +989,14 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
         builder: (_) => const _ReviewSheet(),
       );
       if (payload == null || !mounted) return;
+    } else if (action == 'reject' && payload == null) {
+      payload = await showAppBottomSheet<Json>(
+        context: context,
+        title: 'အလှူကို ငြင်းပယ်ရန်',
+        builder: (_) =>
+            _RejectSheet(hasExistingNote: d.note?.trim().isNotEmpty ?? false),
+      );
+      if (payload == null || !mounted) return;
     } else if (action == 'schedule') {
       final beforeNoon = d.type == 1;
       final pickup = await pickDateTime(
@@ -930,6 +1029,13 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
             action == 'cancel'
                 ? 'ဤလှူဒါန်းမှုကို ပယ်ဖျက်ရန်'
                 : 'ကပ်လှူပြီးစီးကြောင်း အတည်ပြုရန်',
+            message: action == 'cancel'
+                ? 'မှတ်တမ်းအမှတ် #${d.id} အလှူကို ပယ်ဖျက်ပါမည်။'
+                : 'မှတ်တမ်းအမှတ် #${d.id} ကို ကပ်လှူပြီးစီးကြောင်း မှတ်သားပြီး စုစုပေါင်းစာရင်းသို့ ထည့်သွင်းပါမည်။',
+            confirmLabel: action == 'cancel'
+                ? 'အလှူကို ပယ်ဖျက်မည်'
+                : 'ကပ်လှူပြီးစီးမည်',
+            destructive: action == 'cancel',
           ) ||
           !mounted) {
         return;
@@ -939,7 +1045,11 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
     setState(() => _busy = true);
     final ok = await runAction(
       context,
-      () => widget.repo.donationAction(d.id, action, body: payload),
+      () => widget.repo.donationAction(
+        d.id,
+        action == 'reject' ? 'review' : action,
+        body: payload,
+      ),
     );
     if (!mounted) return;
     setState(() {
@@ -1035,7 +1145,7 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
                                 ),
                                 onPressed: _busy
                                     ? null
-                                    : () => _runStatusAction(detail, 'review'),
+                                    : () => _runStatusAction(detail, 'reject'),
                                 icon: const Icon(Icons.close, size: 18),
                                 label: const Text('ငြင်းပယ်မည်'),
                               ),

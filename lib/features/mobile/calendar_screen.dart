@@ -27,6 +27,7 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
   int? monasteryId, status, selectedDay;
+  bool _stale = false;
   late Future<CalendarSummary> _future;
   late Future<Donation?> _upcomingFuture;
 
@@ -47,7 +48,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _reload() {
-    setState(_fetch);
+    setState(() {
+      _stale = false;
+      _fetch();
+    });
     widget.onChanged();
   }
 
@@ -57,6 +61,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     setState(() {
       month = next;
       selectedDay = null;
+      _stale = true;
       _fetch();
     });
   }
@@ -136,10 +141,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   final active = m == draftMonth;
                   return InkWell(
                     borderRadius: BorderRadius.circular(16),
-                    onTap: () => Navigator.pop(
-                      sheetContext,
-                      DateTime(draftYear, m),
-                    ),
+                    onTap: () =>
+                        Navigator.pop(sheetContext, DateTime(draftYear, m)),
                     child: Container(
                       alignment: Alignment.center,
                       constraints: const BoxConstraints(minHeight: 48),
@@ -289,9 +292,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _openBreakdownScreen(CalendarSummary summary) async {
-    final completed = _allDonations(summary)
-        .where((d) => d.status == 3)
-        .toList();
+    final completed = _allDonations(
+      summary,
+    ).where((d) => d.status == 3).toList();
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => MonasteryBreakdownScreen(
@@ -411,10 +414,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => LoadView(
+  Widget build(BuildContext context) => LoadView<CalendarSummary>(
     future: _future,
     retry: _reload,
-    builder: (summary) => LayoutBuilder(
+    refreshingBuilder: (previous) => _buildContent(previous, refreshing: true),
+    builder: (summary) => _buildContent(summary, refreshing: false),
+  );
+
+  Widget _buildContent(CalendarSummary summary, {required bool refreshing}) {
+    final hideData = refreshing && _stale;
+    return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 820;
         final donations = summary.days
@@ -429,82 +438,96 @@ class _CalendarScreenState extends State<CalendarScreen> {
         final title = widget.user.isMonk
             ? 'ဆွမ်းအလှူအချိန်ဇယား'
             : 'ဆွမ်းပြက္ခဒိန်';
-        final calendar = _calendar(summary, wide: wide);
-        final agenda = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    switch (selectedDay) {
-                      final day? => burmeseDayMonth(
-                        DateTime(month.year, month.month, day),
+        final calendar = _calendar(
+          summary,
+          wide: wide,
+          refreshing: refreshing,
+          hideData: hideData,
+        );
+        final agenda = ExcludeSemantics(
+          excluding: hideData,
+          child: IgnorePointer(
+            ignoring: hideData,
+            child: AnimatedOpacity(
+              opacity: hideData ? 0.45 : 1.0,
+              duration: const Duration(milliseconds: 180),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          switch (selectedDay) {
+                            final day? => burmeseDayMonth(
+                              DateTime(month.year, month.month, day),
+                            ),
+                            null => 'လှူဒါန်းမှုစာရင်း',
+                          },
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
                       ),
-                      null => 'လှူဒါန်းမှုစာရင်း',
-                    },
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
+                      if (selectedDay != null)
+                        TextButton(
+                          onPressed: () => setState(() => selectedDay = null),
+                          child: const Text('ရက်အားလုံး'),
+                        ),
+                    ],
+                  ),
+                  Text(
+                    '${burmeseNumber(donations.length)} ခု',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
                     ),
                   ),
-                ),
-                if (selectedDay != null)
-                  TextButton(
-                    onPressed: () => setState(() => selectedDay = null),
-                    child: const Text('ရက်အားလုံး'),
-                  ),
-              ],
-            ),
-            Text(
-              '${burmeseNumber(donations.length)} ခု',
-              style: Theme.of(
-                context,
-              ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
-            ),
-            const SizedBox(height: 12),
-            if (donations.isEmpty)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 32,
-                ),
-                decoration: BoxDecoration(
-                  color: scheme.surface,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: scheme.outlineVariant),
-                ),
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.event_available_outlined,
-                      size: 32,
-                      color: scheme.primary,
+                  const SizedBox(height: 12),
+                  if (donations.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 32,
+                      ),
+                      decoration: BoxDecoration(
+                        color: scheme.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: scheme.outlineVariant),
+                      ),
+                      child: Column(
+                        children: [
+                          Icon(
+                            Icons.event_available_outlined,
+                            size: 32,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'ဤကာလအတွင်း လှူဒါန်းမှု မရှိသေးပါ',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'အခြားရက်ကို ရွေးချယ်၍ ကြည့်ရှုနိုင်ပါသည်။',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: scheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'ဤကာလအတွင်း လှူဒါန်းမှု မရှိသေးပါ',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                  for (final donation in donations)
+                    DonationCard(
+                      key: ValueKey(donation.id),
+                      donation: donation,
+                      repo: widget.repo,
+                      user: widget.user,
+                      mine: widget.mine,
+                      onChanged: _reload,
                     ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'အခြားရက်ကို ရွေးချယ်၍ ကြည့်ရှုနိုင်ပါသည်။',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
+                ],
               ),
-            for (final donation in donations)
-              DonationCard(
-                key: ValueKey(donation.id),
-                donation: donation,
-                repo: widget.repo,
-                user: widget.user,
-                mine: widget.mine,
-                onChanged: _reload,
-              ),
-          ],
+            ),
+          ),
         );
         return RefreshIndicator(
           onRefresh: () async {
@@ -605,8 +628,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
         );
       },
-    ),
-  );
+    );
+  }
 
   Widget _spaceChip({
     required String label,
@@ -782,11 +805,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.chevron_right,
-                          size: 20,
-                          color: amberText,
-                        ),
+                        Icon(Icons.chevron_right, size: 20, color: amberText),
                       ],
                     ),
                   ),
@@ -958,11 +977,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                 children: [
                                   Text(
                                     'လာမည့် အလှူဒါန',
-                                    style: theme.textTheme.labelLarge
-                                        ?.copyWith(
-                                          color: scheme.primary,
-                                          fontWeight: FontWeight.w700,
-                                        ),
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: scheme.primary,
+                                      fontWeight: FontWeight.w700,
+                                    ),
                                   ),
                                   StatusBadge(
                                     status: upcoming.status,
@@ -1013,7 +1031,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
     },
   );
 
-  Widget _calendar(CalendarSummary summary, {required bool wide}) {
+  Widget _calendar(
+    CalendarSummary summary, {
+    required bool wide,
+    bool refreshing = false,
+    bool hideData = false,
+  }) {
     final days = DateTime(month.year, month.month + 1, 0).day;
     final offset = month.weekday % 7;
     final theme = Theme.of(context);
@@ -1029,6 +1052,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
       ),
       child: Column(
         children: [
+          if (refreshing)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: ClipRRect(
+                borderRadius: BorderRadius.all(Radius.circular(2)),
+                child: LinearProgressIndicator(minHeight: 2),
+              ),
+            ),
           Row(
             children: [
               Expanded(
@@ -1168,7 +1199,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
                               height: cellHeight,
                               child: i < offset || i >= offset + days
                                   ? null
-                                  : _day(i - offset + 1, summary, wide: wide),
+                                  : _day(
+                                      i - offset + 1,
+                                      summary,
+                                      wide: wide,
+                                      hideData: hideData,
+                                    ),
                             ),
                         ],
                       ),
@@ -1225,12 +1261,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ],
   );
 
-  Widget _day(int day, CalendarSummary summary, {required bool wide}) {
-    final dayDonations = summary.days
-        .where((d) => d['day'] == day)
-        .expand((d) => d['donations'] as List? ?? [])
-        .toList();
-    final count = dayDonations.isNotEmpty
+  Widget _day(
+    int day,
+    CalendarSummary summary, {
+    required bool wide,
+    bool hideData = false,
+  }) {
+    final dayDonations = hideData
+        ? const []
+        : summary.days
+              .where((d) => d['day'] == day)
+              .expand((d) => d['donations'] as List? ?? [])
+              .toList();
+    final count = hideData
+        ? 0
+        : dayDonations.isNotEmpty
         ? dayDonations.length
         : summary.days
               .where((d) => d['day'] == day)
@@ -1292,7 +1337,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       label:
           '${burmeseDayMonth(DateTime(month.year, month.month, day))} · ${burmeseNumber(count)} လှူဒါန်းမှု',
       excludeSemantics: true,
-      onTap: onTapDay,
+      onTap: hideData ? null : onTapDay,
       child: Padding(
         padding: const EdgeInsets.all(2.5),
         child: Material(
@@ -1303,7 +1348,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: onTapDay,
+            onTap: hideData ? null : onTapDay,
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -1716,7 +1761,9 @@ class _PendingDonationsScreenState extends State<PendingDonationsScreen> {
                       child: Row(
                         children: [
                           ChoiceChip(
-                            label: Text('အားလုံး (${burmeseNumber(_items.length)})'),
+                            label: Text(
+                              'အားလုံး (${burmeseNumber(_items.length)})',
+                            ),
                             selected: _monasteryFilter == null,
                             showCheckmark: false,
                             onSelected: (_) =>
@@ -1741,7 +1788,8 @@ class _PendingDonationsScreenState extends State<PendingDonationsScreen> {
                     const EmptyStateView(
                       icon: Icons.check_circle_outline,
                       title: 'စောင့်ဆိုင်းဆဲ အလှူမရှိတော့ပါ',
-                      description: 'ယခုလအတွက် စောင့်ဆိုင်းဆဲ အလှူအားလုံးကို စစ်ဆေးပြီးပါပြီ။',
+                      description:
+                          'ယခုလအတွက် စောင့်ဆိုင်းဆဲ အလှူအားလုံးကို စစ်ဆေးပြီးပါပြီ။',
                     )
                   else
                     for (final donation in filtered)
@@ -1823,19 +1871,22 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
       for (final d in widget.completedDonations) {
         grouped.putIfAbsent(d.monasteryId, () => []).add(d);
       }
-      _rows = grouped.entries.map((e) {
-        final matched = widget.mine.where((m) => m.id == e.key).firstOrNull;
-        return MonasteryBreakdown(
-          monasterySpaceId: e.key,
-          monasteryName: matched?.name ?? 'ကျောင်းတိုက် ${burmeseNumber(e.key)}',
-          completedCount: e.value.length,
-          completedAmount: e.value.fold<num>(
-            0,
-            (sum, d) => sum + (d.amount ?? 0),
-          ),
-        );
-      }).toList()
-        ..sort((a, b) => b.completedAmount.compareTo(a.completedAmount));
+      _rows =
+          grouped.entries.map((e) {
+            final matched = widget.mine.where((m) => m.id == e.key).firstOrNull;
+            return MonasteryBreakdown(
+              monasterySpaceId: e.key,
+              monasteryName:
+                  matched?.name ?? 'ကျောင်းတိုက် ${burmeseNumber(e.key)}',
+              completedCount: e.value.length,
+              completedAmount: e.value.fold<num>(
+                0,
+                (sum, d) => sum + (d.amount ?? 0),
+              ),
+            );
+          }).toList()..sort(
+            (a, b) => b.completedAmount.compareTo(a.completedAmount),
+          );
     }
     if (_rows.isNotEmpty) {
       _expandedMonasteryId = _rows.first.monasterySpaceId;
@@ -1865,12 +1916,8 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final greenBg = dark
-        ? const Color(0xFF143521)
-        : const Color(0xFFDCFCE7);
-    final greenText = dark
-        ? const Color(0xFF86EFAC)
-        : const Color(0xFF166534);
+    final greenBg = dark ? const Color(0xFF143521) : const Color(0xFFDCFCE7);
+    final greenText = dark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
     final grandTotal = _rows.fold<num>(0, (s, r) => s + r.completedAmount);
     final grandCount = _rows.fold<int>(0, (s, r) => s + r.completedCount);
 
@@ -1946,8 +1993,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                                                 ?.copyWith(
                                                   fontWeight: FontWeight.bold,
                                                   fontFeatures: [
-                                                    const FontFeature
-                                                        .tabularFigures(),
+                                                    const FontFeature.tabularFigures(),
                                                   ],
                                                 ),
                                           ),

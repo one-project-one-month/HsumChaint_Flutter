@@ -513,7 +513,14 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
   }
 
   Future<void> _delete() async {
-    if (!await confirmAction(context, 'ကျောင်းတိုက်အား အပြီးတိုင် ဖျက်မည်') ||
+    if (!await confirmAction(
+          context,
+          'ကျောင်းတိုက်အား အပြီးတိုင် ဖျက်မည်',
+          message:
+              '${monastery.name} ကို ဖျက်လိုက်ပါက အဖွဲ့ဝင်အားလုံး အသုံးပြုခွင့် ဆုံးရှုံးမည်ဖြစ်ပြီး အက်ပ်အတွင်း ပြန်လည်ရယူနိုင်မည် မဟုတ်ပါ။',
+          confirmLabel: 'ကျောင်းတိုက်ကို ဖျက်မည်',
+          destructive: true,
+        ) ||
         !mounted) {
       return;
     }
@@ -540,7 +547,16 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
 
   Future<void> _memberAction(Json member, String action) async {
     if (action == 'remove') {
-      if (!await confirmAction(context, 'အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်') ||
+      final memberName =
+          '${member['userName'] ?? member['name'] ?? 'ဤအဖွဲ့ဝင်'}';
+      if (!await confirmAction(
+            context,
+            'အဖွဲ့ဝင်စာရင်းမှ ပယ်ဖျက်မည်',
+            message:
+                '$memberName သည် ဤကျောင်းတိုက်သို့ ဝင်ရောက်အသုံးပြုခွင့် ဆုံးရှုံးပါမည်။',
+            confirmLabel: 'အဖွဲ့ဝင်ကို ဖယ်ရှားမည်',
+            destructive: true,
+          ) ||
           !mounted) {
         return;
       }

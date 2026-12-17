@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/repositories/mobile_repository.dart';
 import 'common.dart';
@@ -8,11 +7,13 @@ class NotificationsScreen extends StatefulWidget {
   final MobileRepository repo;
   final int userId;
   final VoidCallback onChanged;
+  final ValueChanged<String>? onNavigate;
   const NotificationsScreen({
     super.key,
     required this.repo,
     required this.userId,
     required this.onChanged,
+    this.onNavigate,
   });
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -220,7 +221,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   ),
                   confirmDismiss: (_) async {
                     if (busy ||
-                        !await confirmAction(context, 'အသိပေးချက်ဖျက်ရန်') ||
+                        !await confirmAction(
+                          context,
+                          'အသိပေးချက်ဖျက်ရန်',
+                          message: 'ဤအသိပေးချက်ကို စာရင်းမှ ဖယ်ရှားပါမည်။',
+                          confirmLabel: 'ဖျက်မည်',
+                          destructive: true,
+                        ) ||
                         !context.mounted) {
                       return false;
                     }
@@ -312,7 +319,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       onTap: busy
                           ? null
                           : () async {
-                              final router = GoRouter.maybeOf(context);
                               if (n['isRead'] != true) {
                                 setState(() => busy = true);
                                 final ok = await runAction(
@@ -332,18 +338,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 }
                               }
                               if (!mounted) return;
-                              final type = '${n['type'] ?? ''}'.toLowerCase();
-                              final msg = '${n['message'] ?? ''}'.toLowerCase();
-                              if (n['monasterySpaceId'] != null ||
-                                  n['invitationId'] != null ||
-                                  type.contains('monastery') ||
-                                  type.contains('invitation') ||
-                                  msg.contains('ကျောင်းတိုက်') ||
-                                  msg.contains('ဖိတ်ကြား')) {
-                                router?.go('/monasteries');
-                              } else {
-                                router?.go('/donations');
-                              }
+                              widget.onNavigate?.call(_destinationFor(n));
                             },
                     ),
                   ),
@@ -353,8 +348,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  String _destinationFor(Json n) {
+    final typeInt = n['type'] is int
+        ? n['type'] as int
+        : int.tryParse('${n['type'] ?? ''}');
+    if (typeInt == 0) return '/monasteries';
+    if (typeInt == 1 || typeInt == 3) return '/donations';
+
+    final type = '${n['type'] ?? ''}'.toLowerCase();
+    final msg = '${n['message'] ?? ''}'.toLowerCase();
+    if (n['monasterySpaceId'] != null ||
+        n['invitationId'] != null ||
+        type.contains('monastery') ||
+        type.contains('invitation') ||
+        msg.contains('ကျောင်းတိုက်') ||
+        msg.contains('ဖိတ်ကြား')) {
+      return '/monasteries';
+    }
+    return '/donations';
+  }
+
   Future<void> _clear() async {
-    if (!await confirmAction(context, 'အသိပေးချက်အားလုံး ဖျက်ရန်') ||
+    if (!await confirmAction(
+          context,
+          'အသိပေးချက်အားလုံး ဖျက်ရန်',
+          message: 'အသိပေးချက်အားလုံးကို စာရင်းမှ ဖယ်ရှားပါမည်။',
+          confirmLabel: 'ဖျက်မည်',
+          destructive: true,
+        ) ||
         !mounted) {
       return;
     }
