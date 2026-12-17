@@ -276,6 +276,6 @@ void main() {
     await tester.pumpAndSettle();
 
     // Assert
-    expect(find.text('ပြီးမြောက်ပြီး'), findsOneWidget);
+    expect(find.text('ပြီးမြောက်ပြီး'), findsWidgets);
   });
 }

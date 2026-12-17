@@ -672,7 +672,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _heroSummaryCard(CalendarSummary summary) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     final selectedMonastery = monasteryId == null
         ? null
         : widget.mine.where((m) => m.id == monasteryId).firstOrNull;
@@ -680,12 +679,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
         .expand((d) => d['donations'] as List? ?? [])
         .where((d) => d['status'] == DonationStatus.pendingReview)
         .length;
-    final greenDot = dark ? const Color(0xFF22C55E) : const Color(0xFF16A34A);
-    final amberBg = dark ? const Color(0xFF3B2A0A) : const Color(0xFFFEF3C7);
-    final amberBorder = dark
-        ? const Color(0xFF5C430F)
-        : const Color(0xFFFDE68A);
-    final amberText = dark ? const Color(0xFFFCD34D) : const Color(0xFF92400E);
+    final pendingColors = donationStatusColors(
+      context,
+      DonationStatus.pendingReview,
+    );
+    final completedColors = donationStatusColors(
+      context,
+      DonationStatus.completed,
+    );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -711,7 +712,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     height: 10,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: greenDot,
+                      color: completedColors.dot,
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -762,10 +763,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox(height: 8),
           if (widget.user.isMonk) ...[
             Material(
-              color: amberBg,
+              color: pendingColors.cell,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: amberBorder),
+                side: BorderSide(color: pendingColors.border),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
@@ -782,9 +783,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
                         Container(
                           width: 10,
                           height: 10,
-                          decoration: const BoxDecoration(
+                          decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Color(0xFFF59E0B),
+                            color: pendingColors.dot,
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -793,11 +794,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             'စောင့်ဆိုင်းဆဲ (${burmeseNumber(pendingCount)})',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.bold,
-                              color: amberText,
+                              color: pendingColors.text,
                             ),
                           ),
                         ),
-                        Icon(Icons.chevron_right, size: 20, color: amberText),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 20,
+                          color: pendingColors.text,
+                        ),
                       ],
                     ),
                   ),
@@ -1178,9 +1183,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   textAlign: TextAlign.center,
                                   style: theme.textTheme.labelSmall?.copyWith(
                                     fontWeight: FontWeight.w600,
-                                    color: (idx == 0 || idx == 6)
-                                        ? scheme.primary
-                                        : scheme.onSurfaceVariant,
+                                    color: scheme.onSurfaceVariant,
                                   ),
                                 ),
                               ),
@@ -1232,13 +1235,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 icon: const Icon(Icons.today_outlined, size: 18),
                 label: const Text('ယနေ့'),
               ),
-              _dotLegend(const Color(0xFFF59E0B), 'စောင့်ဆိုင်းဆဲ'),
-              _dotLegend(
-                Theme.of(context).brightness == Brightness.dark
-                    ? const Color(0xFF6EE7B7)
-                    : const Color(0xFF059669),
-                'အတည်ပြုပြီး',
-              ),
+              for (final s in const [
+                DonationStatus.pendingReview,
+                DonationStatus.accepted,
+                DonationStatus.scheduled,
+                DonationStatus.completed,
+              ])
+                _dotLegend(
+                  donationStatusColors(context, s).dot,
+                  donationStatusLabel(s, widget.statuses),
+                ),
             ],
           ),
         ],
@@ -1289,17 +1295,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 0,
                 (v, d) => v + ((d['donationsCount'] as num?)?.toInt() ?? 0),
               );
-    final hasPending = dayDonations.any(
-      (d) => d['status'] == DonationStatus.pendingReview,
-    );
-    final hasConfirmed =
-        dayDonations.any(
-          (d) =>
-              d['status'] != DonationStatus.pendingReview &&
-              d['status'] != DonationStatus.rejected &&
-              d['status'] != DonationStatus.cancelled,
-        ) ||
-        (count > 0 && dayDonations.isEmpty);
+    const trackedStatuses = [
+      DonationStatus.pendingReview,
+      DonationStatus.accepted,
+      DonationStatus.scheduled,
+      DonationStatus.completed,
+    ];
+    final statusCounts = <int, int>{};
+    for (final s in trackedStatuses) {
+      final n = dayDonations.where((d) => d['status'] == s).length;
+      if (n > 0) statusCounts[s] = n;
+    }
+    final hasCountOnly = count > 0 && dayDonations.isEmpty;
     final today = DateTime.now();
     final isToday =
         month.year == today.year &&
@@ -1308,7 +1315,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final selected = selectedDay == day;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     void onTapDay() {
       if (wide) {
         setState(() => selectedDay = selected ? null : day);
@@ -1318,36 +1324,37 @@ class _CalendarScreenState extends State<CalendarScreen> {
       }
     }
 
-    final hasAny = hasPending || hasConfirmed;
+    final urgentStatus = statusCounts.keys.firstOrNull;
+    final urgentColors = urgentStatus != null
+        ? donationStatusColors(context, urgentStatus)
+        : null;
     final cellBg = selected
         ? scheme.primary
-        : hasAny
-        ? (hasPending
-              ? (dark
-                    ? const Color(0xFFF59E0B).withValues(alpha: 0.14)
-                    : const Color(0xFFFEF3C7).withValues(alpha: 0.78))
-              : (dark
-                    ? const Color(0xFF6EE7B7).withValues(alpha: 0.10)
-                    : const Color(0xFFECFDF5).withValues(alpha: 0.85)))
+        : urgentColors != null
+        ? urgentColors.cell
+        : hasCountOnly
+        ? scheme.surfaceContainerHighest
         : Colors.transparent;
     final cellBorder = isToday && !selected
         ? BorderSide(color: scheme.primary, width: 1.5)
-        : hasAny && !selected
-        ? BorderSide(
-            color: hasPending
-                ? const Color(0xFFF59E0B).withValues(alpha: dark ? 0.28 : 0.26)
-                : (dark
-                      ? const Color(0xFF6EE7B7).withValues(alpha: 0.22)
-                      : const Color(0xFF059669).withValues(alpha: 0.20)),
-          )
+        : urgentColors != null && !selected
+        ? BorderSide(color: urgentColors.border)
         : const BorderSide(color: Colors.transparent);
 
     final mm = myanmarDateFromGregorian(DateTime(month.year, month.month, day));
+    final statusSummary = statusCounts.isNotEmpty
+        ? statusCounts.entries
+              .map(
+                (e) =>
+                    '${donationStatusLabel(e.key, widget.statuses)} ${burmeseNumber(e.value)} ခု',
+              )
+              .join('၊ ')
+        : '${burmeseNumber(count)} လှူဒါန်းမှု';
     return Semantics(
       button: true,
       selected: selected,
       label:
-          '${burmeseDayMonth(DateTime(month.year, month.month, day))} (${mm.fullLabel}) · ${burmeseNumber(count)} လှူဒါန်းမှု',
+          '${burmeseDayMonth(DateTime(month.year, month.month, day))} (${mm.fullLabel}) · $statusSummary',
       excludeSemantics: true,
       onTap: hideData ? null : onTapDay,
       child: Padding(
@@ -1397,11 +1404,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
                 const SizedBox(height: 2),
-                if (hasPending || hasConfirmed)
+                if (statusCounts.isNotEmpty)
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (hasPending)
+                      for (final s in statusCounts.keys)
                         Container(
                           width: 5,
                           height: 5,
@@ -1410,24 +1417,21 @@ class _CalendarScreenState extends State<CalendarScreen> {
                             shape: BoxShape.circle,
                             color: selected
                                 ? scheme.onPrimary
-                                : const Color(0xFFF59E0B),
-                          ),
-                        ),
-                      if (hasConfirmed)
-                        Container(
-                          width: 5,
-                          height: 5,
-                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: selected
-                                ? scheme.onPrimary
-                                : (dark
-                                      ? const Color(0xFF6EE7B7)
-                                      : const Color(0xFF059669)),
+                                : donationStatusColors(context, s).dot,
                           ),
                         ),
                     ],
+                  )
+                else if (hasCountOnly)
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: selected
+                          ? scheme.onPrimary
+                          : scheme.onSurfaceVariant,
+                    ),
                   )
                 else
                   const SizedBox(height: 5),
@@ -1482,7 +1486,10 @@ class _DayDonationsScreenState extends State<DayDonationsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
+    final pendingText = donationStatusColors(
+      context,
+      DonationStatus.pendingReview,
+    ).text;
     final completedDonations = widget.donations
         .where((d) => d.status == DonationStatus.completed)
         .toList();
@@ -1594,9 +1601,7 @@ class _DayDonationsScreenState extends State<DayDonationsScreen> {
                                   Text(
                                     'စောင့်ဆိုင်းဆဲ ${burmeseNumber(pendingCount)} ခု',
                                     style: theme.textTheme.labelSmall?.copyWith(
-                                      color: dark
-                                          ? const Color(0xFFFCD34D)
-                                          : const Color(0xFF92400E),
+                                      color: pendingText,
                                       fontWeight: FontWeight.w600,
                                     ),
                                   ),
@@ -1703,7 +1708,6 @@ class _PendingDonationsScreenState extends State<PendingDonationsScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
     final spaceIds = _items.map((d) => d.monasteryId).toSet().toList();
     final filtered = _monasteryFilter == null
         ? _items
@@ -1750,14 +1754,16 @@ class _PendingDonationsScreenState extends State<PendingDonationsScreen> {
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: dark
-                          ? const Color(0xFF3B2A0A)
-                          : const Color(0xFFFEF3C7),
+                      color: donationStatusColors(
+                        context,
+                        DonationStatus.pendingReview,
+                      ).cell,
                       borderRadius: BorderRadius.circular(24),
                       border: Border.all(
-                        color: dark
-                            ? const Color(0xFF5C430F)
-                            : const Color(0xFFFDE68A),
+                        color: donationStatusColors(
+                          context,
+                          DonationStatus.pendingReview,
+                        ).border,
                       ),
                     ),
                     child: Column(
@@ -1767,18 +1773,20 @@ class _PendingDonationsScreenState extends State<PendingDonationsScreen> {
                           'အတည်ပြုရန် စောင့်ဆိုင်းဆဲ ${burmeseNumber(_items.length)} ခု',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.bold,
-                            color: dark
-                                ? const Color(0xFFFCD34D)
-                                : const Color(0xFF92400E),
+                            color: donationStatusColors(
+                              context,
+                              DonationStatus.pendingReview,
+                            ).text,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'ကပ်လှူပြီးစီးမှသာ စုစုပေါင်းအလှူငွေတွင် ထည့်တွက်ပါမည်။',
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color: dark
-                                ? const Color(0xFFFDE68A)
-                                : const Color(0xFF92400E),
+                            color: donationStatusColors(
+                              context,
+                              DonationStatus.pendingReview,
+                            ).text,
                           ),
                         ),
                       ],
@@ -1876,15 +1884,6 @@ class MonasteryBreakdownScreen extends StatefulWidget {
 }
 
 class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
-  static const _palette = [
-    Color(0xFFD97706),
-    Color(0xFF16A34A),
-    Color(0xFF0284C7),
-    Color(0xFF9333EA),
-    Color(0xFFDC2626),
-    Color(0xFF0D9488),
-  ];
-
   int? _expandedMonasteryId;
   bool _changed = false;
 
@@ -1949,7 +1948,9 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
-    final greenText = dark ? const Color(0xFF86EFAC) : const Color(0xFF166534);
+    final greenText = dark
+        ? const Color(0xFF86EFAC)
+        : donationStatusColors(context, DonationStatus.completed).fill;
     final grandCount = _rows.fold<int>(0, (s, r) => s + r.completedCount);
 
     return PopScope<bool>(
@@ -1997,104 +1998,40 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ',
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    alignment: Alignment.centerLeft,
-                                    child: Text.rich(
-                                      TextSpan(
-                                        children: [
-                                          TextSpan(
-                                            text: burmeseNumber(grandCount),
-                                            style: theme.textTheme.headlineSmall
-                                                ?.copyWith(
-                                                  fontWeight: FontWeight.bold,
-                                                  fontFeatures: [
-                                                    const FontFeature.tabularFigures(),
-                                                  ],
-                                                ),
-                                          ),
-                                          TextSpan(
-                                            text: ' ခု',
-                                            style: theme.textTheme.bodyMedium
-                                                ?.copyWith(
-                                                  color:
-                                                      scheme.onSurfaceVariant,
-                                                ),
-                                          ),
+                        Text(
+                          'ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text.rich(
+                            TextSpan(
+                              children: [
+                                TextSpan(
+                                  text: burmeseNumber(grandCount),
+                                  style: theme.textTheme.headlineSmall
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.bold,
+                                        fontFeatures: [
+                                          const FontFeature.tabularFigures(),
                                         ],
                                       ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (_rows.isNotEmpty && grandCount > 0) ...[
-                          const SizedBox(height: 16),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(10),
-                            child: SizedBox(
-                              height: 14,
-                              child: Row(
-                                children: [
-                                  for (var i = 0; i < _rows.length; i++)
-                                    if (_rows[i].completedCount > 0)
-                                      Expanded(
-                                        flex: _rows[i].completedCount,
-                                        child: Container(
-                                          color: _palette[i % _palette.length],
-                                        ),
-                                      ),
-                                ],
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 6,
-                            children: [
-                              for (var i = 0; i < _rows.length; i++)
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Container(
-                                      width: 8,
-                                      height: 8,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: _palette[i % _palette.length],
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      '${_rows[i].monasteryName} (${burmeseNumber((_rows[i].completedCount / grandCount * 100).round())}%)',
-                                      style: theme.textTheme.labelSmall
-                                          ?.copyWith(
-                                            color: scheme.onSurfaceVariant,
-                                          ),
-                                    ),
-                                  ],
                                 ),
-                            ],
+                                TextSpan(
+                                  text: ' ခု',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ],
+                        ),
                       ],
                     ),
                   ),
@@ -2119,7 +2056,7 @@ class _MonasteryBreakdownScreenState extends State<MonasteryBreakdownScreen> {
                       _monasteryCard(
                         context,
                         row: _rows[i],
-                        color: _palette[i % _palette.length],
+                        color: scheme.primary,
                         grandCount: grandCount,
                         greenText: greenText,
                       ),

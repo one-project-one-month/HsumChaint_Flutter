@@ -1860,4 +1860,189 @@ void main() {
       expect(adapter.requests, isEmpty);
     },
   );
+
+  testWidgets(
+    'calendar shows per-status dots, scheduled tint, 4-status legend, no dot for rejected, and no overflow at 375px 100%/200%',
+    (tester) async {
+      final adapter = FakeAdapter((req) {
+        if (req.path.contains('upcoming')) return ok(null);
+        return ok({
+          'totalDonationsCount': 3,
+          'totalAmount': 30000,
+          'completedDonationsCount': 1,
+          'days': [
+            {
+              'day': 6,
+              'donationsCount': 2,
+              'donations': [
+                {
+                  'id': 1,
+                  'donorId': 1,
+                  'monasterySpaceId': 4,
+                  'donationType': 0,
+                  'status': DonationStatus.scheduled,
+                  'amount': 10000,
+                },
+                {
+                  'id': 2,
+                  'donorId': 1,
+                  'monasterySpaceId': 4,
+                  'donationType': 0,
+                  'status': DonationStatus.completed,
+                  'amount': 10000,
+                },
+              ],
+            },
+            {
+              'day': 7,
+              'donationsCount': 1,
+              'donations': [
+                {
+                  'id': 3,
+                  'donorId': 1,
+                  'monasterySpaceId': 4,
+                  'donationType': 0,
+                  'status': DonationStatus.rejected,
+                  'amount': 10000,
+                },
+              ],
+            },
+          ],
+        });
+      });
+
+      for (final scale in [1.0, 2.0]) {
+        tester.view.physicalSize = const Size(375, 812);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.lightTheme,
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(scale)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: CalendarScreen(
+                key: ValueKey(scale),
+                repo: MobileRepository(service(adapter)),
+                user: monk,
+                mine: mine,
+                onChanged: () {},
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+
+        if (scale == 1.0) {
+          // Legend shows all 4 status names
+          expect(find.text('စောင့်ဆိုင်းဆဲ'), findsWidgets);
+          expect(find.text('လက်ခံပြီး'), findsOneWidget);
+          expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsOneWidget);
+          expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
+
+          // Day 6 semantics label includes both scheduled and completed counts
+          final day6Node = find.bySemanticsLabel(
+            RegExp(r'အချိန်သတ်မှတ်ပြီး ၁ ခု.*ကပ်လှူပြီးစီး ၁ ခု'),
+          );
+          expect(day6Node, findsOneWidget);
+
+          // Day 6 cell has scheduled tint (#EFF6FF) and 2 dots (scheduled #2563EB, completed #166534)
+          final day6Material = tester.widget<Material>(
+            find
+                .descendant(of: day6Node, matching: find.byType(Material))
+                .first,
+          );
+          expect(day6Material.color, const Color(0xFFEFF6FF));
+
+          final day6Dots = tester
+              .widgetList<Container>(
+                find.descendant(of: day6Node, matching: find.byType(Container)),
+              )
+              .where((c) {
+                final d = c.decoration;
+                return d is BoxDecoration && d.shape == BoxShape.circle;
+              })
+              .toList();
+          expect(day6Dots, hasLength(2));
+
+          // Day 7 (rejected only) shows no dot
+          final day7Node = find.bySemanticsLabel(
+            RegExp(r'၇ .* · ၁ လှူဒါန်းမှု'),
+          );
+          expect(day7Node, findsOneWidget);
+          final day7Dots = tester
+              .widgetList<Container>(
+                find.descendant(of: day7Node, matching: find.byType(Container)),
+              )
+              .where((c) {
+                final d = c.decoration;
+                return d is BoxDecoration && d.shape == BoxShape.circle;
+              })
+              .toList();
+          expect(day7Dots, isEmpty);
+        }
+      }
+    },
+  );
+
+  testWidgets('monastery breakdown bars both use theme primary colour', (
+    tester,
+  ) async {
+    final summary = CalendarSummary(
+      3,
+      30000,
+      const [],
+      completedCount: 3,
+      monasteryBreakdown: const [
+        MonasteryBreakdown(
+          monasterySpaceId: 4,
+          monasteryName: 'ကျောင်းကြီး',
+          completedCount: 2,
+          completedAmount: 20000,
+        ),
+        MonasteryBreakdown(
+          monasterySpaceId: 5,
+          monasteryName: 'ကျောင်းငယ်',
+          completedCount: 1,
+          completedAmount: 10000,
+        ),
+      ],
+    );
+    final adapter = FakeAdapter((_) => ok(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: MonasteryBreakdownScreen(
+          month: DateTime(2026, 12),
+          summary: summary,
+          completedDonations: const [],
+          repo: MobileRepository(service(adapter)),
+          user: monk,
+          mine: const [
+            Monastery(id: 4, name: 'ကျောင်းကြီး'),
+            Monastery(id: 5, name: 'ကျောင်းငယ်'),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bars = tester.widgetList<LinearProgressIndicator>(
+      find.byType(LinearProgressIndicator),
+    );
+    expect(bars, hasLength(2));
+    for (final bar in bars) {
+      final barColor =
+          (bar.valueColor as AlwaysStoppedAnimation<Color>?)?.value ??
+          bar.color;
+      expect(barColor, AppTheme.lightTheme.colorScheme.primary);
+    }
+  });
 }
