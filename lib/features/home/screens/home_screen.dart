@@ -93,16 +93,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openNotifications() async {
     final user = auth.currentUser.value;
     if (user == null) return;
-    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     await Navigator.of(context).push<void>(
-      PageRouteBuilder<void>(
-        transitionDuration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 280),
-        reverseTransitionDuration: reduceMotion
-            ? Duration.zero
-            : const Duration(milliseconds: 220),
-        pageBuilder: (context, animation, secondaryAnimation) => Scaffold(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
           appBar: AppBar(
             leading: IconButton(
               tooltip: 'နောက်သို့',
@@ -127,20 +120,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
         ),
-        transitionsBuilder: (context, animation, secondaryAnimation, child) {
-          if (reduceMotion) return child;
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: const Cubic(0.22, 1.0, 0.36, 1.0),
-          );
-          return SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0.06, 0),
-              end: Offset.zero,
-            ).animate(curved),
-            child: FadeTransition(opacity: curved, child: child),
-          );
-        },
       ),
     );
     if (mounted) _loadUnread();
@@ -216,20 +195,11 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (mine) => AnimatedSwitcher(
         duration: reduceMotion
             ? Duration.zero
-            : const Duration(milliseconds: 220),
-        switchInCurve: const Cubic(0.22, 1.0, 0.36, 1.0),
+            : const Duration(milliseconds: 150),
+        switchInCurve: Curves.easeOut,
         switchOutCurve: Curves.easeOut,
-        transitionBuilder: (child, animation) {
-          if (reduceMotion) return child;
-          final slide = Tween<Offset>(
-            begin: const Offset(0, 0.015),
-            end: Offset.zero,
-          ).animate(animation);
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(position: slide, child: child),
-          );
-        },
+        transitionBuilder: (child, animation) =>
+            reduceMotion ? child : FadeTransition(opacity: animation, child: child),
         child: KeyedSubtree(
           key: ValueKey('${widget.tab}-$_contentVersion'),
           child: switch (widget.tab) {
@@ -293,7 +263,7 @@ class _HomeScreenState extends State<HomeScreen> {
               tooltip: isDark
                   ? 'နေ့အလင်းသို့ ပြောင်းရန်'
                   : 'ညမှောင်သို့ ပြောင်းရန်',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               icon: AnimatedSwitcher(
                 duration: reduceMotion
                     ? Duration.zero
@@ -320,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : 'အသိပေးချက်များ',
             child: IconButton(
               tooltip: 'အသိပေးချက်များ',
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               style: isNotificationsTab
                   ? IconButton.styleFrom(
                       backgroundColor: theme.colorScheme.primaryContainer,
