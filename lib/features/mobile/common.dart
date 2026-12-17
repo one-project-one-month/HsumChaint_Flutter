@@ -804,6 +804,7 @@ Future<(int?, int?)?> showDonationFilters(
   required int? monasteryId,
   required int? status,
   List<DonationStatusItem> statuses = const [],
+  bool includeCancelled = true,
   String title = 'ကျောင်းတိုက်များ',
   String scopeLabel = 'မိမိ၏ ကျောင်းတိုက်များ',
 }) {
@@ -880,7 +881,11 @@ Future<(int?, int?)?> showDonationFilters(
                   items: [
                     const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
                     if (statuses.isNotEmpty)
-                      for (final item in statuses)
+                      for (final item in statuses.where(
+                        (s) =>
+                            includeCancelled ||
+                            s.id != DonationStatus.cancelled,
+                      ))
                         DropdownMenuItem(
                           value: item.id,
                           child: Text(
@@ -890,13 +895,14 @@ Future<(int?, int?)?> showDonationFilters(
                         )
                     else
                       for (var i = 0; i < donationStatuses.length; i++)
-                        DropdownMenuItem(
-                          value: i,
-                          child: Text(
-                            donationStatuses[i],
-                            overflow: TextOverflow.ellipsis,
+                        if (includeCancelled || i != DonationStatus.cancelled)
+                          DropdownMenuItem(
+                            value: i,
+                            child: Text(
+                              donationStatuses[i],
+                              overflow: TextOverflow.ellipsis,
+                            ),
                           ),
-                        ),
                   ],
                   onChanged: (value) =>
                       update(() => draftStatus = value == -1 ? null : value),

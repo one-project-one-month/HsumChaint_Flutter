@@ -17,13 +17,18 @@ const List<int> trackedDonationStatuses = [
 ];
 
 /// Returns all donations recorded on [day] in [summary].
-List<Donation> donationsOnDay(CalendarSummary summary, int day) => summary.days
+List<Donation> donationsOnDay(
+  CalendarSummary summary,
+  int day, {
+  bool includeCancelled = true,
+}) => summary.days
     .where((entry) => entry['day'] == day)
     .expand(
       (entry) => (entry['donations'] as List? ?? []).map(
         (e) => Donation.fromJson(Json.from(e)),
       ),
     )
+    .where((d) => includeCancelled || d.status != DonationStatus.cancelled)
     .toList();
 
 /// Opens the month-and-year picker sheet seeded with [month].
@@ -246,6 +251,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       monasteryId: monasteryId,
       status: status,
       statuses: widget.statuses,
+      includeCancelled: !widget.user.isMonk,
     );
     if (result == null || !mounted) return;
     setState(() {
@@ -290,6 +296,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           (e) => Donation.fromJson(Json.from(e)),
         ),
       )
+      .where((d) => !widget.user.isMonk || d.status != DonationStatus.cancelled)
       .toList();
 
   Future<void> _openPendingScreen(CalendarSummary summary) async {
@@ -333,7 +340,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Future<void> _openDayScreen(int day, CalendarSummary summary) async {
     final date = DateTime(month.year, month.month, day);
-    final dayDonations = donationsOnDay(summary, day);
+    final dayDonations = donationsOnDay(
+      summary,
+      day,
+      includeCancelled: !widget.user.isMonk,
+    );
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => DayDonationsScreen(
@@ -469,6 +480,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
               (day) => (day['donations'] as List? ?? []).map(
                 (e) => Donation.fromJson(Json.from(e)),
               ),
+            )
+            .where(
+              (d) =>
+                  !widget.user.isMonk || d.status != DonationStatus.cancelled,
             )
             .toList();
         final scheme = Theme.of(context).colorScheme;

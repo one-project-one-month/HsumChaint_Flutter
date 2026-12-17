@@ -322,7 +322,11 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     final offset = _month.weekday % 7;
     final dayDonations = hideData
         ? const <Donation>[]
-        : donationsOnDay(summary, _selectedDay);
+        : donationsOnDay(
+            summary,
+            _selectedDay,
+            includeCancelled: !widget.user.isMonk,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

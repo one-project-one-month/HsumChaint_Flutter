@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
+import 'package:hsum_chaint/features/mobile/full_calendar_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart' hide fail;
 import 'package:get/get.dart';
@@ -740,10 +741,10 @@ void main() {
 
     // Assert
     expect(find.text('အလှူမှတ်တမ်း ၁၂'), findsNWidgets(2));
-    expect(find.text('စောင့်ဆိုင်းဆဲ'), findsOneWidget);
-    expect(find.text('လက်ခံပြီး'), findsOneWidget);
+    expect(find.text('လျှောက်ထားဆဲ'), findsOneWidget);
+    expect(find.text('လျှောက်ထားပြီး'), findsOneWidget);
     expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsNWidgets(3));
-    expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
+    expect(find.text('လှူဒါန်းမှုပြီးစီး'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1945,7 +1946,7 @@ void main() {
 
           // Day 6 semantics label includes both scheduled and completed counts
           final day6Node = find.bySemanticsLabel(
-            RegExp(r'အချိန်သတ်မှတ်ပြီး ၁ ခု.*ကပ်လှူပြီးစီး ၁ ခု'),
+            RegExp(r'အချိန်သတ်မှတ်ပြီး ၁ ခု.*လှူဒါန်းမှုပြီးစီး ၁ ခု'),
           );
           expect(day6Node, findsOneWidget);
 
@@ -2042,4 +2043,151 @@ void main() {
       expect(barColor, AppTheme.lightTheme.colorScheme.primary);
     }
   });
+
+  testWidgets(
+    'monk UI hides cancelled donations and cancelled status filter while donor keeps them',
+    (tester) async {
+      // Arrange
+      final adapter = FakeAdapter(
+        (_) => ok(
+          const [
+            {
+              'id': 201,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၁',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.scheduled,
+              'amount': 10000,
+            },
+            {
+              'id': 202,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၂',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.cancelled,
+              'amount': 20000,
+            },
+          ],
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 15,
+          },
+        ),
+      );
+
+      // Act: Monk DonationsScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              repo: MobileRepository(service(adapter)),
+              user: monk,
+              mine: const [Monastery(id: 4, name: 'မဟာစည်ကျောင်း')],
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert: Monk sees scheduled donation, not cancelled donation
+      expect(find.textContaining('ဒါယကာ ၁'), findsOneWidget);
+      expect(find.textContaining('ဒါယကာ ၂'), findsNothing);
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsNothing);
+
+      // Act: Open monk filter sheet and status dropdown
+      await tester.tap(find.text('ကျောင်းတိုက်များ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<int>).last);
+      await tester.pumpAndSettle();
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsNothing);
+
+      // Close dropdown & sheet
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('ပိတ်ရန်'));
+      await tester.pumpAndSettle();
+
+      // Act: Donor DonationsScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              key: const ValueKey('donor'),
+              repo: MobileRepository(service(adapter)),
+              user: UserModel.fromJson(session),
+              mine: const [Monastery(id: 4, name: 'မဟာစည်ကျောင်း')],
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert: Donor still sees cancelled donation
+      expect(find.textContaining('ဒါယကာ ၁'), findsOneWidget);
+      expect(find.textContaining('ဒါယကာ ၂'), findsOneWidget);
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'monk FullCalendarScreen hides cancelled donations from day details',
+    (tester) async {
+      // Arrange
+      final summary = CalendarSummary(2, 30000, [
+        {
+          'day': 5,
+          'donationsCount': 2,
+          'donations': [
+            {
+              'id': 301,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၁',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.scheduled,
+              'amount': 10000,
+            },
+            {
+              'id': 302,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၂',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.cancelled,
+              'amount': 20000,
+            },
+          ],
+        },
+      ]);
+
+      // Act
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: FullCalendarScreen(
+            repo: MobileRepository(service(FakeAdapter((_) => ok(null)))),
+            user: monk,
+            mine: const [Monastery(id: 4, name: 'မဟာစည်ကျောင်း')],
+            initialMonth: DateTime(2026, 12),
+            initialDay: 5,
+            initialSummary: summary,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text('၁ ခု'), findsWidgets);
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsNothing);
+      expect(find.textContaining('ဒါယကာ ၂'), findsNothing);
+      expect(find.textContaining('ဒါယကာ ၁'), findsOneWidget);
+    },
+  );
 }
