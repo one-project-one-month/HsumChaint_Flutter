@@ -1,9 +1,21 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 abstract final class AppColors {
   static const primary = Color(0xFFA14F06);
-  static const primaryContainer = Color(0xFFFEF3C7);
+  static const primaryContainer = Color(0xFFFDE6D4);
   static const onPrimaryContainer = Color(0xFF78350F);
+  static const errorLight = Color(0xFFA8123C);
+  static const errorDark = Color(0xFFFFA3B1);
+  static const onErrorDark = Color(0xFF690005);
+  static const errorContainerLight = Color(0xFFFFE4E6);
+  static const onErrorContainerLight = Color(0xFF9F1239);
+  static const errorContainerDark = Color(0xFF4A1526);
+  static const onErrorContainerDark = Color(0xFFFFA3B1);
+  static const surfaceContainerLowLight = Color(0xFFF9F6F2);
+  static const surfaceContainerLight = Color(0xFFF7F2EC);
+  static const surfaceContainerHighLight = Color(0xFFF4EDE6);
+  static const surfaceContainerHighestLight = Color(0xFFEFE6DD);
   static const secondary = Color(0xFFD97706);
   static const scaffoldBackgroundLight = Color(0xFFFBF9F5);
   static const scaffoldBackgroundDark = Color(0xFF171412);
@@ -15,7 +27,8 @@ abstract final class AppColors {
   // Meets WCAG 2.2 AA (>= 4.5:1) on linen (#FBF9F5) and white.
   static const textSecondaryLight = Color(0xFF5C544E);
   static const textPrimaryDark = Color(0xFFF5F5F4);
-  static const textSecondaryDark = Color(0xFFA8A29E);
+  // Meets WCAG 2.2 AA (>= 4.5:1) on dark espresso surface (#241E1A).
+  static const textSecondaryDark = Color(0xFFC4BDB7);
 }
 
 class AppTheme {
@@ -53,7 +66,23 @@ class AppTheme {
               : AppColors.onPrimaryContainer,
           secondary: dark ? const Color(0xFFF2C574) : AppColors.secondary,
           onSecondary: dark ? const Color(0xFF392300) : const Color(0xFF241500),
+          error: dark ? AppColors.errorDark : AppColors.errorLight,
+          onError: dark ? AppColors.onErrorDark : Colors.white,
+          errorContainer: dark
+              ? AppColors.errorContainerDark
+              : AppColors.errorContainerLight,
+          onErrorContainer: dark
+              ? AppColors.onErrorContainerDark
+              : AppColors.onErrorContainerLight,
           surface: surface,
+          surfaceContainerLow: dark ? null : AppColors.surfaceContainerLowLight,
+          surfaceContainer: dark ? null : AppColors.surfaceContainerLight,
+          surfaceContainerHigh: dark
+              ? null
+              : AppColors.surfaceContainerHighLight,
+          surfaceContainerHighest: dark
+              ? null
+              : AppColors.surfaceContainerHighestLight,
           onSurface: text,
           onSurfaceVariant: muted,
           outline: dark ? const Color(0xFF9C8B7D) : const Color(0xFF8A7868),
@@ -76,6 +105,10 @@ class AppTheme {
         foregroundColor: text,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
       ),
       cardTheme: CardThemeData(
         color: surface,
@@ -163,7 +196,45 @@ class AppTheme {
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
       ),
+      datePickerTheme: DatePickerThemeData(
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        headerBackgroundColor: base.colorScheme.primary,
+        headerForegroundColor: base.colorScheme.onPrimary,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      timePickerTheme: TimePickerThemeData(
+        backgroundColor: surface,
+        dialHandColor: base.colorScheme.primary,
+        dialBackgroundColor: base.colorScheme.surfaceContainerHighest,
+        hourMinuteColor: base.colorScheme.surfaceContainerHighest,
+        hourMinuteTextColor: base.colorScheme.onSurface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 6,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: border),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        insetPadding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+      ),
       dividerTheme: DividerThemeData(color: border),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.windows: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+          TargetPlatform.linux: CupertinoPageTransitionsBuilder(),
+        },
+      ),
     );
   }
 }

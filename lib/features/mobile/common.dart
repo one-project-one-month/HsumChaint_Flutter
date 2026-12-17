@@ -43,9 +43,81 @@ String friendlyError(Object error) {
   return 'အချက်အလက် ရယူရာတွင် အမှားအယွင်း ဖြစ်ပွားပါသည်။ ထပ်မံ ကြိုးစားပေးပါ။';
 }
 
-String dateLabel(DateTime? date) => date == null
-    ? 'အချိန် မသတ်မှတ်ရသေးပါ'
-    : DateFormat('dd MMM yyyy • HH:mm').format(date.toLocal());
+const _burmeseDigits = ['၀', '၁', '၂', '၃', '၄', '၅', '၆', '၇', '၈', '၉'];
+
+/// Full Burmese month names indexed 0 (January) through 11 (December).
+const burmeseMonths = [
+  'ဇန်နဝါရီ',
+  'ဖေဖော်ဝါရီ',
+  'မတ်',
+  'ဧပြီ',
+  'မေ',
+  'ဇွန်',
+  'ဇူလိုင်',
+  'ဩဂုတ်',
+  'စက်တင်ဘာ',
+  'အောက်တိုဘာ',
+  'နိုဝင်ဘာ',
+  'ဒီဇင်ဘာ',
+];
+
+/// Converts ASCII digits 0-9 into Myanmar numerals ၀-၉.
+String toBurmeseDigits(String input) {
+  final buffer = StringBuffer();
+  for (var i = 0; i < input.length; i++) {
+    final code = input.codeUnitAt(i);
+    if (code >= 48 && code <= 57) {
+      buffer.write(_burmeseDigits[code - 48]);
+    } else {
+      buffer.writeCharCode(code);
+    }
+  }
+  return buffer.toString();
+}
+
+/// Formats a numeric value with grouping commas and Myanmar numerals.
+String burmeseNumber(num value) =>
+    toBurmeseDigits(NumberFormat.decimalPattern().format(value));
+
+/// Formats a month and year in full Burmese (e.g. `ဒီဇင်ဘာ ၂၀၂၆`).
+String burmeseMonthYear(DateTime date) {
+  final local = date.toLocal();
+  return '${burmeseMonths[local.month - 1]} ${toBurmeseDigits('${local.year}')}';
+}
+
+/// Formats day and month in full Burmese (e.g. `၁၂ ဒီဇင်ဘာ`).
+String burmeseDayMonth(DateTime date) {
+  final local = date.toLocal();
+  return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]}';
+}
+
+/// Respectful reminder that Burmese Buddhist monks do not consume food after noon.
+const foodBeforeNoonMessage =
+    'သံဃာတော်များ မွန်းလွဲ ၁၂:၀၀ နာရီနောက်ပိုင်း ဆွမ်းဘုဉ်းပေးလေ့မရှိသဖြင့် နံနက် ၁၂:၀၀ နာရီမတိုင်မီ အချိန်ကိုသာ ရွေးချယ်ပေးပါ။';
+
+/// Formats a 24-hour clock value into natural Burmese 12-hour time (e.g. `နံနက် ၆:၀၀`, `ည ၈:၃၀`).
+String burmeseTime(int hour, int minute) {
+  final period = switch (hour) {
+    < 12 => 'နံနက်',
+    < 16 => 'နေ့လယ်',
+    < 19 => 'ညနေ',
+    _ => 'ည',
+  };
+  final h12 = hour % 12 == 0 ? 12 : hour % 12;
+  final mm = minute.toString().padLeft(2, '0');
+  return '$period ${toBurmeseDigits('$h12:$mm')}';
+}
+
+/// Formats a [TimeOfDay] in Burmese 12-hour format.
+String timeOfDayLabel(TimeOfDay? time) =>
+    time == null ? 'မသတ်မှတ်ရသေးပါ' : burmeseTime(time.hour, time.minute);
+
+String dateLabel(DateTime? date) {
+  if (date == null) return 'အချိန် မသတ်မှတ်ရသေးပါ';
+  final local = date.toLocal();
+  return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]} '
+      '${toBurmeseDigits('${local.year}')} • ${burmeseTime(local.hour, local.minute)}';
+}
 
 /// Reusable Shimmer Skeleton Card matching the Card theme shape
 class ShimmerSkeletonCard extends StatelessWidget {
@@ -232,11 +304,12 @@ Widget emptyMessage(
   String? description,
 }) => EmptyStateView(icon: icon, title: text, description: description);
 
-class LoadView<T> extends StatelessWidget {
+class LoadView<T> extends StatefulWidget {
   final Future<T> future;
   final VoidCallback retry;
   final Widget Function(T data) builder;
   final Widget Function()? skeleton;
+  final Widget Function(T previousData)? refreshingBuilder;
 
   const LoadView({
     super.key,
@@ -244,14 +317,29 @@ class LoadView<T> extends StatelessWidget {
     required this.retry,
     required this.builder,
     this.skeleton,
+    this.refreshingBuilder,
   });
 
   @override
+  State<LoadView<T>> createState() => _LoadViewState<T>();
+}
+
+class _LoadViewState<T> extends State<LoadView<T>> {
+  T? _lastData;
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<T>(
-    future: future,
+    future: widget.future,
     builder: (context, snapshot) {
+      if (snapshot.hasData) {
+        _lastData = snapshot.data;
+      }
       if (snapshot.connectionState == ConnectionState.waiting) {
-        return skeleton?.call() ?? const ShimmerSkeletonList();
+        final previous = _lastData;
+        if (widget.refreshingBuilder != null && previous != null) {
+          return widget.refreshingBuilder!(previous);
+        }
+        return widget.skeleton?.call() ?? const ShimmerSkeletonList();
       }
       if (snapshot.hasError) {
         final scheme = Theme.of(context).colorScheme;
@@ -294,7 +382,7 @@ class LoadView<T> extends StatelessWidget {
                   ),
                   const SizedBox(height: 20),
                   FilledButton.icon(
-                    onPressed: retry,
+                    onPressed: widget.retry,
                     icon: const Icon(Icons.refresh, size: 18),
                     label: const Text('ပြန်လည် ကြိုးစားမည်'),
                   ),
@@ -305,30 +393,45 @@ class LoadView<T> extends StatelessWidget {
         );
       }
       if (!snapshot.hasData) {
-        return skeleton?.call() ?? const ShimmerSkeletonList();
+        return widget.skeleton?.call() ?? const ShimmerSkeletonList();
       }
-      return builder(snapshot.data as T);
+      return widget.builder(snapshot.data as T);
     },
   );
 }
 
-Future<bool> confirmAction(BuildContext context, String title) async =>
+Future<bool> confirmAction(
+  BuildContext context,
+  String title, {
+  required String message,
+  required String confirmLabel,
+  bool destructive = false,
+}) async =>
     await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: Text(title),
-        content: const Text('ဤလုပ်ဆောင်ချက်ကို အတည်ပြုပါသလား။'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('မလုပ်တော့ပါ'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('အတည်ပြုမည်'),
-          ),
-        ],
-      ),
+      builder: (context) {
+        final scheme = Theme.of(context).colorScheme;
+        return AlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('မလုပ်တော့ပါ'),
+            ),
+            FilledButton(
+              style: destructive
+                  ? FilledButton.styleFrom(
+                      backgroundColor: scheme.error,
+                      foregroundColor: scheme.onError,
+                    )
+                  : null,
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(confirmLabel),
+            ),
+          ],
+        );
+      },
     ) ??
     false;
 
@@ -357,6 +460,7 @@ Future<bool> runAction(
 Future<DateTime?> pickDateTime(
   BuildContext context, {
   DateTime? initial,
+  bool beforeNoonOnly = false,
 }) async {
   final current = (initial ?? DateTime.now()).toLocal();
   final date = await showDatePicker(
@@ -364,39 +468,146 @@ Future<DateTime?> pickDateTime(
     initialDate: current,
     firstDate: DateTime(2000),
     lastDate: DateTime(2100, 12, 31),
+    confirmText: 'ရွေးမည်',
   );
   if (date == null || !context.mounted) return null;
+  final initialTime = beforeNoonOnly && (initial == null || current.hour >= 12)
+      ? const TimeOfDay(hour: 6, minute: 0)
+      : TimeOfDay.fromDateTime(current);
   final time = await showTimePicker(
     context: context,
-    initialTime: TimeOfDay.fromDateTime(current),
+    initialTime: initialTime,
+    confirmText: 'ရွေးမည်',
   );
-  if (time == null) return null;
+  if (time == null || !context.mounted) return null;
+  if (beforeNoonOnly && time.hour >= 12) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text(foodBeforeNoonMessage)));
+    return null;
+  }
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
-/// Dark-mode (background, foreground, border) tuples for [StatusBadge].
-const statusDarkGreen = (
-  Color(0xFF0F2E24),
-  Color(0xFF6EE7B7),
-  Color(0xFF14513D),
-);
+typedef DonationStatusColors = ({
+  Color fill,
+  Color text,
+  Color border,
+  Color dot,
+  Color cell,
+});
 
-/// Dark amber status colors.
-const statusDarkAmber = (
-  Color(0xFF3B2A0A),
-  Color(0xFFFCD34D),
-  Color(0xFF5C430F),
-);
-
-/// Dark blue status colors.
-const statusDarkBlue = (
-  Color(0xFF172554),
-  Color(0xFF93C5FD),
-  Color(0xFF1E3A8A),
-);
-
-/// Dark red status colors.
-const statusDarkRed = (Color(0xFF3B1212), Color(0xFFFCA5A5), Color(0xFF5C1D1D));
+/// Shared status colours for badges, calendar dots, and day cell tints.
+DonationStatusColors donationStatusColors(BuildContext context, int status) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  final dark = theme.brightness == Brightness.dark;
+  return switch (status) {
+    DonationStatus.pendingReview =>
+      dark
+          ? (
+              fill: const Color(0xFF3B2A0A),
+              text: const Color(0xFFFCD34D),
+              border: const Color(0xFF5C430F),
+              dot: const Color(0xFFFBBF24),
+              cell: const Color(0xFF3B2A0A),
+            )
+          : (
+              fill: const Color(0xFFFEF3C7),
+              text: const Color(0xFF92400E),
+              border: const Color(0xFFFDE68A),
+              dot: const Color(0xFFC26A05),
+              cell: const Color(0xFFFEF3C7),
+            ),
+    DonationStatus.accepted =>
+      dark
+          ? (
+              fill: const Color(0xFF0F2E24),
+              text: const Color(0xFF6EE7B7),
+              border: const Color(0xFF14513D),
+              dot: const Color(0xFF6EE7B7),
+              cell: const Color(0xFF0F2E24),
+            )
+          : (
+              fill: const Color(0xFFECFDF5),
+              text: const Color(0xFF065F46),
+              border: const Color(0xFFA7F3D0),
+              dot: const Color(0xFF059669),
+              cell: const Color(0xFFECFDF5),
+            ),
+    DonationStatus.scheduled =>
+      dark
+          ? (
+              fill: const Color(0xFF172554),
+              text: const Color(0xFF93C5FD),
+              border: const Color(0xFF1E3A8A),
+              dot: const Color(0xFF60A5FA),
+              cell: const Color(0xFF172554),
+            )
+          : (
+              fill: const Color(0xFFEFF6FF),
+              text: const Color(0xFF1E40AF),
+              border: const Color(0xFFBFDBFE),
+              dot: const Color(0xFF2563EB),
+              cell: const Color(0xFFEFF6FF),
+            ),
+    DonationStatus.completed =>
+      dark
+          ? (
+              fill: const Color(0xFF15803D),
+              text: const Color(0xFFFFFFFF),
+              border: const Color(0xFF22C55E),
+              dot: const Color(0xFF16A34A),
+              cell: const Color(0xFF14351F),
+            )
+          : (
+              fill: const Color(0xFF166534),
+              text: const Color(0xFFFFFFFF),
+              border: const Color(0xFF166534),
+              dot: const Color(0xFF166534),
+              cell: const Color(0xFFDCFCE7),
+            ),
+    DonationStatus.rejected =>
+      dark
+          ? (
+              fill: const Color(0xFF4A1526),
+              text: const Color(0xFFFFA3B1),
+              border: const Color(0xFF8A2A45),
+              dot: const Color(0xFFFFA3B1),
+              cell: const Color(0xFF4A1526),
+            )
+          : (
+              fill: const Color(0xFFFFE4E6),
+              text: const Color(0xFF9F1239),
+              border: const Color(0xFFFECDD3),
+              dot: const Color(0xFF9F1239),
+              cell: const Color(0xFFFFE4E6),
+            ),
+    DonationStatus.cancelled =>
+      dark
+          ? (
+              fill: const Color(0xFF292524),
+              text: const Color(0xFFD6D3D1),
+              border: const Color(0xFF57534E),
+              dot: const Color(0xFFD6D3D1),
+              cell: const Color(0xFF292524),
+            )
+          : (
+              fill: const Color(0xFFF5F5F4),
+              text: const Color(0xFF44403C),
+              border: const Color(0xFFD6D3D1),
+              dot: const Color(0xFF44403C),
+              cell: const Color(0xFFF5F5F4),
+            ),
+    _ => (
+      fill: scheme.surfaceContainerHighest,
+      text: scheme.onSurfaceVariant,
+      border: scheme.outlineVariant,
+      dot: scheme.onSurfaceVariant,
+      cell: scheme.surfaceContainerHighest,
+    ),
+  };
+}
 
 /// Uses the backend donation status values.
 class StatusBadge extends StatelessWidget {
@@ -405,59 +616,20 @@ class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.status, required this.label});
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final (background, foreground, border) = dark
-        ? switch (status) {
-            0 => statusDarkAmber,
-            1 => statusDarkGreen,
-            2 || 3 => statusDarkBlue,
-            4 || 5 => statusDarkRed,
-            _ => (
-              Theme.of(context).colorScheme.primaryContainer,
-              Theme.of(context).colorScheme.onPrimaryContainer,
-              Theme.of(context).colorScheme.outlineVariant,
-            ),
-          }
-        : switch (status) {
-            0 => (
-              const Color(0xFFFEF3C7),
-              const Color(0xFF92400E),
-              const Color(0xFFFDE68A),
-            ),
-            1 => (
-              const Color(0xFFECFDF5),
-              const Color(0xFF065F46),
-              const Color(0xFFA7F3D0),
-            ),
-            2 || 3 => (
-              const Color(0xFFEFF6FF),
-              const Color(0xFF1E40AF),
-              const Color(0xFFBFDBFE),
-            ),
-            4 || 5 => (
-              const Color(0xFFFEE2E2),
-              const Color(0xFF991B1B),
-              const Color(0xFFFECACA),
-            ),
-            _ => (
-              Theme.of(context).colorScheme.primaryContainer,
-              Theme.of(context).colorScheme.onPrimaryContainer,
-              Theme.of(context).colorScheme.outlineVariant,
-            ),
-          };
+    final colors = donationStatusColors(context, status);
     return Semantics(
       label: label,
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: background,
-          border: Border.all(color: border),
+          color: colors.fill,
+          border: Border.all(color: colors.border),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Text(
           label,
-          style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
+          style: TextStyle(color: colors.text, fontWeight: FontWeight.w600),
         ),
       ),
     );
@@ -583,37 +755,45 @@ Future<T?> showAppBottomSheet<T>({
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
-  builder: (sheetContext) => SingleChildScrollView(
-    padding: EdgeInsets.fromLTRB(
-      24,
-      0,
-      24,
-      24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
-    ),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+  builder: (sheetContext) => CallbackShortcuts(
+    bindings: {
+      const SingleActivator(LogicalKeyboardKey.escape): () =>
+          Navigator.of(sheetContext).maybePop(),
+    },
+    child: Focus(
+      autofocus: true,
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          0,
+          24,
+          24 + MediaQuery.viewInsetsOf(sheetContext).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Text(
-                title,
-                style: Theme.of(
-                  sheetContext,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(sheetContext).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'ပိတ်ရန်',
+                  onPressed: () => Navigator.pop(sheetContext),
+                  icon: const Icon(Icons.close),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: 'ပိတ်ရန်',
-              onPressed: () => Navigator.pop(sheetContext),
-              icon: const Icon(Icons.close),
-            ),
+            const SizedBox(height: 16),
+            builder(sheetContext),
           ],
         ),
-        const SizedBox(height: 16),
-        builder(sheetContext),
-      ],
+      ),
     ),
   ),
 );
@@ -624,107 +804,122 @@ Future<(int?, int?)?> showDonationFilters(
   required int? monasteryId,
   required int? status,
   List<DonationStatusItem> statuses = const [],
-  String scopeLabel = 'မိမိ၏ လှူဒါန်းမှုများ',
+  String title = 'ကျောင်းတိုက်များ',
+  String scopeLabel = 'မိမိ၏ ကျောင်းတိုက်များ',
 }) {
   var draftMonastery = monasteryId, draftStatus = status;
   return showModalBottomSheet<(int?, int?)>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    builder: (sheetContext) => StatefulBuilder(
-      builder: (context, update) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          24,
-          0,
-          24,
-          24 + MediaQuery.viewInsetsOf(context).bottom,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
+    builder: (sheetContext) => CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            Navigator.of(sheetContext).maybePop(),
+      },
+      child: Focus(
+        autofocus: true,
+        child: StatefulBuilder(
+          builder: (context, update) => SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              24,
+              0,
+              24,
+              24 + MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: Text(
-                    'စစ်ထုတ်ရန်',
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  tooltip: 'ပိတ်ရန်',
-                  onPressed: () => Navigator.pop(sheetContext),
-                  icon: const Icon(Icons.close),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
-            DropdownButtonFormField<int>(
-              key: ValueKey('monastery-$draftMonastery'),
-              initialValue: draftMonastery ?? -1,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'ကျောင်းတိုက်'),
-              items: [
-                DropdownMenuItem(
-                  value: -1,
-                  child: Text(scopeLabel, overflow: TextOverflow.ellipsis),
-                ),
-                for (final monastery in monasteries)
-                  DropdownMenuItem(
-                    value: monastery.id,
-                    child: Text(
-                      monastery.name,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (value) =>
-                  update(() => draftMonastery = value == -1 ? null : value),
-            ),
-            const SizedBox(height: 20),
-            DropdownButtonFormField<int>(
-              key: ValueKey('status-$draftStatus'),
-              initialValue: draftStatus ?? -1,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'အခြေအနေ'),
-              items: [
-                const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
-                if (statuses.isNotEmpty)
-                  for (final item in statuses)
-                    DropdownMenuItem(
-                      value: item.id,
-                      child: Text(item.label, overflow: TextOverflow.ellipsis),
-                    )
-                else
-                  for (var i = 0; i < donationStatuses.length; i++)
-                    DropdownMenuItem(
-                      value: i,
+                Row(
+                  children: [
+                    Expanded(
                       child: Text(
-                        donationStatuses[i],
-                        overflow: TextOverflow.ellipsis,
+                        title,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
+                    IconButton(
+                      tooltip: 'ပိတ်ရန်',
+                      onPressed: () => Navigator.pop(sheetContext),
+                      icon: const Icon(Icons.close),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                DropdownButtonFormField<int>(
+                  key: ValueKey('monastery-$draftMonastery'),
+                  initialValue: draftMonastery ?? -1,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'ကျောင်းတိုက်'),
+                  items: [
+                    DropdownMenuItem(
+                      value: -1,
+                      child: Text(scopeLabel, overflow: TextOverflow.ellipsis),
+                    ),
+                    for (final monastery in monasteries)
+                      DropdownMenuItem(
+                        value: monastery.id,
+                        child: Text(
+                          monastery.name,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                  onChanged: (value) =>
+                      update(() => draftMonastery = value == -1 ? null : value),
+                ),
+                const SizedBox(height: 20),
+                DropdownButtonFormField<int>(
+                  key: ValueKey('status-$draftStatus'),
+                  initialValue: draftStatus ?? -1,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'အခြေအနေ'),
+                  items: [
+                    const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
+                    if (statuses.isNotEmpty)
+                      for (final item in statuses)
+                        DropdownMenuItem(
+                          value: item.id,
+                          child: Text(
+                            item.label,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        )
+                    else
+                      for (var i = 0; i < donationStatuses.length; i++)
+                        DropdownMenuItem(
+                          value: i,
+                          child: Text(
+                            donationStatuses[i],
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                  ],
+                  onChanged: (value) =>
+                      update(() => draftStatus = value == -1 ? null : value),
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () => Navigator.pop(sheetContext, (
+                    draftMonastery,
+                    draftStatus,
+                  )),
+                  child: const Text('ရလဒ်များ ပြရန်'),
+                ),
+                const SizedBox(height: 8),
+                TextButton(
+                  onPressed: () => update(() {
+                    draftMonastery = null;
+                    draftStatus = null;
+                  }),
+                  child: const Text('စစ်ထုတ်မှုများ ရှင်းရန်'),
+                ),
               ],
-              onChanged: (value) =>
-                  update(() => draftStatus = value == -1 ? null : value),
             ),
-            const SizedBox(height: 24),
-            FilledButton(
-              onPressed: () =>
-                  Navigator.pop(sheetContext, (draftMonastery, draftStatus)),
-              child: const Text('ရလဒ်များ ပြရန်'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: () => update(() {
-                draftMonastery = null;
-                draftStatus = null;
-              }),
-              child: const Text('စစ်ထုတ်မှုများ ရှင်းရန်'),
-            ),
-          ],
+          ),
         ),
       ),
     ),

@@ -17,6 +17,7 @@ import 'package:hsum_chaint/data/repositories/auth_repository.dart';
 import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/data/services/api_service.dart';
 import 'package:hsum_chaint/features/authentication/controllers/auth_controller.dart';
+import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/features/mobile/donation_form.dart';
 import 'package:hsum_chaint/features/mobile/donations_screen.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
@@ -607,7 +608,7 @@ void main() {
     });
     await tester.pumpWidget(const MyApp());
     await tester.pumpAndSettle();
-    expect(find.byType(NavigationDestination), findsNWidgets(5));
+    expect(find.byType(NotchedBottomNavItem), findsNWidgets(4));
     expect(find.byType(Badge), findsOneWidget);
     expect(find.text('ဆွမ်းပြက္ခဒိန်'), findsOneWidget);
     await tester.tap(find.text('လှူဒါန်းမှု'));
@@ -655,10 +656,10 @@ void main() {
     );
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
-    expect(find.text('ပယ်ဖျက်ရန်'), findsOneWidget);
-    expect(find.text('လက်ခံ / ငြင်းပယ်'), findsNothing);
-    expect(find.text('အချိန်သတ်မှတ်ရန်'), findsNothing);
-    expect(find.text('ဖျက်ရန်'), findsNothing);
+    expect(find.text('အလှူကို ပယ်ဖျက်ရန်'), findsOneWidget);
+    expect(find.text('လက်ခံရန် သို့မဟုတ် ငြင်းပယ်ရန်'), findsNothing);
+    expect(find.text('ကြိုယူ/ပြန်ပို့ချိန် သတ်မှတ်ရန်'), findsNothing);
+    expect(find.text('မှတ်တမ်းကို အပြီးဖယ်ရှားရန်'), findsNothing);
   });
 
   testWidgets('completed donations cannot be cancelled or deleted', (
@@ -698,10 +699,10 @@ void main() {
     );
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pumpAndSettle();
-    expect(find.text('အသေးစိတ်'), findsOneWidget);
-    expect(find.text('ဖျက်ရန်'), findsNothing);
-    expect(find.text('ပယ်ဖျက်ရန်'), findsNothing);
-    expect(find.text('လက်ခံ / ငြင်းပယ်'), findsNothing);
+    expect(find.text('အသေးစိတ် ကြည့်ရန်'), findsOneWidget);
+    expect(find.text('မှတ်တမ်းကို အပြီးဖယ်ရှားရန်'), findsNothing);
+    expect(find.text('အလှူကို ပယ်ဖျက်ရန်'), findsNothing);
+    expect(find.text('လက်ခံရန် သို့မဟုတ် ငြင်းပယ်ရန်'), findsNothing);
   });
 
   test(

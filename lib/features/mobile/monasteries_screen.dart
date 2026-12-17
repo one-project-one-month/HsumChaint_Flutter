@@ -198,8 +198,7 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
                 textInputAction: TextInputAction.search,
                 onSubmitted: (_) => _search(),
                 decoration: InputDecoration(
-                  hintText:
-                      'ကျောင်းတိုက် အမည် သို့မဟုတ် မြို့နယ်ဖြင့် ရှာဖွေရန်...',
+                  hintText: 'ကျောင်းတိုက် သို့မဟုတ် မြို့နယ် ရှာရန်...',
                   prefixIcon: const Icon(Icons.search),
                   suffixIcon: ValueListenableBuilder<TextEditingValue>(
                     valueListenable: search,
@@ -399,16 +398,43 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
                 ),
               ],
             )
-          : ListView.builder(
-              controller: _scrollController,
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(16),
-              itemCount: _monasteries.length + 1,
-              itemBuilder: (context, index) {
-                if (index == _monasteries.length) {
-                  return BottomLoadingIndicator(isLoading: _isLoadingMore);
-                }
-                return _card(_monasteries[index]);
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final twoCols = constraints.maxWidth >= 720;
+                final rowCount = twoCols
+                    ? (_monasteries.length / 2).ceil()
+                    : _monasteries.length;
+                return ListView.builder(
+                  controller: _scrollController,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  itemCount: rowCount + 1,
+                  itemBuilder: (context, index) {
+                    if (index == rowCount) {
+                      return BottomLoadingIndicator(isLoading: _isLoadingMore);
+                    }
+                    if (!twoCols) {
+                      return _card(_monasteries[index]);
+                    }
+                    final left = _monasteries[index * 2];
+                    final rightIndex = index * 2 + 1;
+                    final right = rightIndex < _monasteries.length
+                        ? _monasteries[rightIndex]
+                        : null;
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: _card(left)),
+                        const SizedBox(width: 16),
+                        Expanded(
+                          child: right == null
+                              ? const SizedBox.shrink()
+                              : _card(right),
+                        ),
+                      ],
+                    );
+                  },
+                );
               },
             ),
     );

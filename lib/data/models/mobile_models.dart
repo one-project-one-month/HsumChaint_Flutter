@@ -34,10 +34,21 @@ const donationTypes = [
   'လှူဖွယ်ဝတ္ထု',
   'အခြား',
 ];
+
+/// Donation status IDs. Must match the backend's DonationStatus enum.
+abstract final class DonationStatus {
+  static const pendingReview = 0;
+  static const accepted = 1;
+  static const scheduled = 2;
+  static const completed = 3;
+  static const rejected = 4;
+  static const cancelled = 5;
+}
+
 const donationStatuses = [
   'စောင့်ဆိုင်းဆဲ',
   'လက်ခံပြီး',
-  'ဆွမ်းချိန် သတ်မှတ်ပြီး',
+  'အချိန်သတ်မှတ်ပြီး',
   'ကပ်လှူပြီးစီး',
   'လက်မခံနိုင်ပါ',
   'ပယ်ဖျက်ပြီး',
@@ -167,20 +178,61 @@ class Donation {
   );
   String get typeLabel =>
       type >= 0 && type < donationTypes.length ? donationTypes[type] : 'အခြား';
-  String get statusLabel => status >= 0 && status < donationStatuses.length
-      ? donationStatuses[status]
-      : '—';
-  bool get isActive => status != 3 && status != 4 && status != 5;
+  bool get isActive =>
+      status != DonationStatus.completed &&
+      status != DonationStatus.rejected &&
+      status != DonationStatus.cancelled;
+}
+
+class MonasteryBreakdown {
+  final int monasterySpaceId;
+  final String monasteryName;
+  final int completedCount;
+  final num completedAmount;
+  const MonasteryBreakdown({
+    required this.monasterySpaceId,
+    required this.monasteryName,
+    required this.completedCount,
+    required this.completedAmount,
+  });
+  factory MonasteryBreakdown.fromJson(Json json) => MonasteryBreakdown(
+    monasterySpaceId: json['monasterySpaceId'] ?? 0,
+    monasteryName: json['monasteryName'] ?? '',
+    completedCount: json['completedDonationsCount'] ?? 0,
+    completedAmount: json['completedAmount'] ?? 0,
+  );
 }
 
 class CalendarSummary {
   final int count;
   final num amount;
   final List<Json> days;
-  const CalendarSummary(this.count, this.amount, this.days);
-  factory CalendarSummary.fromJson(Json json) => CalendarSummary(
-    json['totalDonationsCount'] ?? 0,
-    json['totalAmount'] ?? 0,
-    (json['days'] as List? ?? []).map((e) => Json.from(e)).toList(),
-  );
+  final int completedCount;
+  final List<MonasteryBreakdown> monasteryBreakdown;
+  const CalendarSummary(
+    this.count,
+    this.amount,
+    this.days, {
+    this.completedCount = 0,
+    this.monasteryBreakdown = const [],
+  });
+  factory CalendarSummary.fromJson(Json json) {
+    final days = (json['days'] as List? ?? [])
+        .map((e) => Json.from(e))
+        .toList();
+    final rawCompleted = json['completedDonationsCount'];
+    final fallbackCompleted = days
+        .expand((d) => d['donations'] as List? ?? [])
+        .where((d) => d['status'] == DonationStatus.completed)
+        .length;
+    return CalendarSummary(
+      json['totalDonationsCount'] ?? 0,
+      json['totalAmount'] ?? 0,
+      days,
+      completedCount: rawCompleted is int ? rawCompleted : fallbackCompleted,
+      monasteryBreakdown: (json['monasteryBreakdown'] as List? ?? [])
+          .map((e) => MonasteryBreakdown.fromJson(Json.from(e)))
+          .toList(),
+    );
+  }
 }

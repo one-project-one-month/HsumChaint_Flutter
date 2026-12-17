@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/repositories/mobile_repository.dart';
 import 'common.dart';
@@ -8,11 +7,13 @@ class NotificationsScreen extends StatefulWidget {
   final MobileRepository repo;
   final int userId;
   final VoidCallback onChanged;
+  final ValueChanged<String>? onNavigate;
   const NotificationsScreen({
     super.key,
     required this.repo,
     required this.userId,
     required this.onChanged,
+    this.onNavigate,
   });
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -123,7 +124,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
             IconButton(
               tooltip: 'အားလုံးဖျက်ရန်',
-              onPressed: busy ? null : _clear,
+              onPressed: busy || _items.isEmpty ? null : _clear,
               icon: const Icon(Icons.delete_sweep_outlined),
             ),
           ],
@@ -199,18 +200,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 }
 
                 final n = _items[index];
+                final unread = n['isRead'] != true;
+                final theme = Theme.of(context);
+                final scheme = theme.colorScheme;
+                final dark = theme.brightness == Brightness.dark;
                 return Dismissible(
                   key: ValueKey(n['id']),
                   direction: DismissDirection.endToStart,
                   background: Container(
                     alignment: Alignment.centerRight,
                     padding: const EdgeInsets.all(20),
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    child: const Icon(Icons.delete_outline),
+                    decoration: BoxDecoration(
+                      color: scheme.errorContainer,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Icon(
+                      Icons.delete_outline,
+                      color: scheme.onErrorContainer,
+                    ),
                   ),
                   confirmDismiss: (_) async {
                     if (busy ||
-                        !await confirmAction(context, 'အသိပေးချက်ဖျက်ရန်') ||
+                        !await confirmAction(
+                          context,
+                          'အသိပေးချက်ဖျက်ရန်',
+                          message: 'ဤအသိပေးချက်ကို စာရင်းမှ ဖယ်ရှားပါမည်။',
+                          confirmLabel: 'ဖျက်မည်',
+                          destructive: true,
+                        ) ||
                         !context.mounted) {
                       return false;
                     }
@@ -230,30 +247,78 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                     widget.onChanged();
                   },
                   child: Card(
-                    child: ListTile(
-                      leading: Icon(
-                        color: n['isRead'] == true
-                            ? Theme.of(context).colorScheme.onSurfaceVariant
-                            : Theme.of(context).colorScheme.primary,
-                        n['isRead'] == true
-                            ? Icons.notifications_none
-                            : Icons.notifications_active_outlined,
+                    color: unread
+                        ? scheme.primaryContainer.withValues(
+                            alpha: dark ? 0.28 : 0.35,
+                          )
+                        : null,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                      side: BorderSide(
+                        color: unread
+                            ? scheme.primary.withValues(alpha: 0.40)
+                            : scheme.outlineVariant,
                       ),
-                      title: Text(
-                        n['message'] ?? '',
-                        style: TextStyle(
-                          fontWeight: n['isRead'] == true
-                              ? FontWeight.normal
-                              : FontWeight.w600,
+                    ),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 6,
+                      ),
+                      leading: Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: unread
+                              ? scheme.primaryContainer
+                              : scheme.surfaceContainerHighest.withValues(
+                                  alpha: 0.6,
+                                ),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          unread
+                              ? Icons.notifications_active_outlined
+                              : Icons.notifications_none,
+                          size: 20,
+                          color: unread
+                              ? scheme.onPrimaryContainer
+                              : scheme.onSurfaceVariant,
                         ),
                       ),
-                      subtitle: Text(
-                        dateLabel(DateTime.tryParse(n['createdAt'] ?? '')),
+                      title: Text(
+                        toBurmeseDigits(n['message'] ?? ''),
+                        style: TextStyle(
+                          fontWeight: unread
+                              ? FontWeight.w700
+                              : FontWeight.normal,
+                        ),
                       ),
+                      subtitle: Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          dateLabel(DateTime.tryParse(n['createdAt'] ?? '')),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      trailing: unread
+                          ? Semantics(
+                              label: 'မဖတ်ရသေးပါ',
+                              child: Container(
+                                width: 9,
+                                height: 9,
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            )
+                          : null,
                       onTap: busy
                           ? null
                           : () async {
-                              final router = GoRouter.maybeOf(context);
                               if (n['isRead'] != true) {
                                 setState(() => busy = true);
                                 final ok = await runAction(
@@ -273,18 +338,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 }
                               }
                               if (!mounted) return;
-                              final type = '${n['type'] ?? ''}'.toLowerCase();
-                              final msg = '${n['message'] ?? ''}'.toLowerCase();
-                              if (n['monasterySpaceId'] != null ||
-                                  n['invitationId'] != null ||
-                                  type.contains('monastery') ||
-                                  type.contains('invitation') ||
-                                  msg.contains('ကျောင်းတိုက်') ||
-                                  msg.contains('ဖိတ်ကြား')) {
-                                router?.go('/monasteries');
-                              } else {
-                                router?.go('/donations');
-                              }
+                              widget.onNavigate?.call(_destinationFor(n));
                             },
                     ),
                   ),
@@ -294,8 +348,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     );
   }
 
+  String _destinationFor(Json n) {
+    final typeInt = n['type'] is int
+        ? n['type'] as int
+        : int.tryParse('${n['type'] ?? ''}');
+    if (typeInt == 0) return '/monasteries';
+    if (typeInt == 1 || typeInt == 3) return '/donations';
+
+    final type = '${n['type'] ?? ''}'.toLowerCase();
+    final msg = '${n['message'] ?? ''}'.toLowerCase();
+    if (n['monasterySpaceId'] != null ||
+        n['invitationId'] != null ||
+        type.contains('monastery') ||
+        type.contains('invitation') ||
+        msg.contains('ကျောင်းတိုက်') ||
+        msg.contains('ဖိတ်ကြား')) {
+      return '/monasteries';
+    }
+    return '/donations';
+  }
+
   Future<void> _clear() async {
-    if (!await confirmAction(context, 'အသိပေးချက်အားလုံး ဖျက်ရန်') ||
+    if (!await confirmAction(
+          context,
+          'အသိပေးချက်အားလုံး ဖျက်ရန်',
+          message: 'အသိပေးချက်အားလုံးကို စာရင်းမှ ဖယ်ရှားပါမည်။',
+          confirmLabel: 'ဖျက်မည်',
+          destructive: true,
+        ) ||
         !mounted) {
       return;
     }

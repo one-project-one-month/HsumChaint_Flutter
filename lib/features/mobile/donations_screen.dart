@@ -35,14 +35,13 @@ class _DonationsScreenState extends State<DonationsScreen> {
   bool _isLoadingMore = false;
   String? _error;
   int? monasteryId, status;
+  bool _showBackToTop = false;
+  int _columns = 1;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    if (widget.user.isMonk && widget.mine.isNotEmpty) {
-      monasteryId = widget.mine.first.id;
-    }
     _loadInitial();
   }
 
@@ -53,10 +52,21 @@ class _DonationsScreenState extends State<DonationsScreen> {
   }
 
   void _onScroll() {
-    if (_scrollController.hasClients &&
-        _scrollController.position.pixels >=
-            _scrollController.position.maxScrollExtent - 200) {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    if (pos.pixels >= pos.maxScrollExtent - 200) {
       _loadMore();
+    }
+    final rows = (_items.length / _columns).ceil();
+    final avgRowHeight = rows > 0
+        ? (pos.maxScrollExtent + pos.viewportDimension) / rows
+        : 0.0;
+    final scrolledDonations = avgRowHeight > 0
+        ? (pos.pixels / avgRowHeight) * _columns
+        : 0.0;
+    final shouldShow = _items.length > 3 && scrolledDonations >= 3.0;
+    if (shouldShow != _showBackToTop) {
+      setState(() => _showBackToTop = shouldShow);
     }
   }
 
@@ -64,6 +74,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
     setState(() {
       _isLoadingInitial = true;
       _error = null;
+      _showBackToTop = false;
     });
     try {
       final result = await widget.repo.donationsFeed(
@@ -166,15 +177,11 @@ class _DonationsScreenState extends State<DonationsScreen> {
                   ? 'အလှူစာရင်းများ'
                   : 'မိမိ၏ လှူဒါန်းမှုများ',
               description: 'အလှူမှတ်တမ်းနှင့် လက်ရှိအခြေအနေများ',
-              action: widget.user.can('Donation.Create')
+              action: !widget.user.isMonk && widget.user.can('Donation.Create')
                   ? FilledButton.icon(
                       onPressed: _create,
                       icon: const Icon(Icons.add, size: 20),
-                      label: Text(
-                        widget.user.isMonk
-                            ? 'ဆွမ်းစာရင်းသွင်းရန်'
-                            : 'လှူဒါန်းရန်',
-                      ),
+                      label: const Text('လှူဒါန်းရန်'),
                     )
                   : null,
             ),
@@ -190,7 +197,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
                   label: Text(
                     monasteryId != null || status != null
                         ? 'စစ်ထုတ်ထားသည်'
-                        : 'စစ်ထုတ်ရန်',
+                        : 'ကျောင်းတိုက်များ',
                   ),
                 ),
                 if (monasteryId != null)
@@ -258,43 +265,110 @@ class _DonationsScreenState extends State<DonationsScreen> {
       );
     }
 
-    return RefreshIndicator(
-      onRefresh: _reload,
-      child: _items.isEmpty
-          ? ListView(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              physics: const AlwaysScrollableScrollPhysics(),
-              children: [
-                EmptyStateView(
-                  icon: Icons.volunteer_activism_outlined,
-                  title: 'လှူဒါန်းမှု မှတ်တမ်း မရှိသေးပါ',
-                  description:
-                      'ဆွမ်း သို့မဟုတ် ဝတ္ထုငွေ လှူဒါန်းမှုများကို ဤနေရာတွင် စာရင်းသွင်း ကြည့်ရှုနိုင်ပါသည်။',
+    return Stack(
+      children: [
+        RefreshIndicator(
+          onRefresh: _reload,
+          child: _items.isEmpty
+              ? ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    EmptyStateView(
+                      icon: Icons.volunteer_activism_outlined,
+                      title: 'လှူဒါန်းမှု မှတ်တမ်း မရှိသေးပါ',
+                      description:
+                          'ဆွမ်း သို့မဟုတ် ဝတ္ထုငွေ လှူဒါန်းမှုများကို ဤနေရာတွင် စာရင်းသွင်း ကြည့်ရှုနိုင်ပါသည်။',
+                    ),
+                  ],
+                )
+              : LayoutBuilder(
+                  builder: (context, constraints) {
+                    final twoCols = constraints.maxWidth >= 720;
+                    _columns = twoCols ? 2 : 1;
+                    final rowCount = twoCols
+                        ? (_items.length / 2).ceil()
+                        : _items.length;
+                    return ListView.builder(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 80),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      itemCount: rowCount + 1,
+                      itemBuilder: (context, index) {
+                        if (index == rowCount) {
+                          return BottomLoadingIndicator(
+                            isLoading: _isLoadingMore,
+                          );
+                        }
+                        if (!twoCols) {
+                          final d = _items[index];
+                          return DonationCard(
+                            key: ValueKey(d.id),
+                            donation: d,
+                            repo: widget.repo,
+                            user: widget.user,
+                            mine: widget.mine,
+                            statuses: widget.statuses,
+                            onChanged: _reload,
+                          );
+                        }
+                        final left = _items[index * 2];
+                        final rightIndex = index * 2 + 1;
+                        final right = rightIndex < _items.length
+                            ? _items[rightIndex]
+                            : null;
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              child: DonationCard(
+                                key: ValueKey(left.id),
+                                donation: left,
+                                repo: widget.repo,
+                                user: widget.user,
+                                mine: widget.mine,
+                                statuses: widget.statuses,
+                                onChanged: _reload,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: right == null
+                                  ? const SizedBox.shrink()
+                                  : DonationCard(
+                                      key: ValueKey(right.id),
+                                      donation: right,
+                                      repo: widget.repo,
+                                      user: widget.user,
+                                      mine: widget.mine,
+                                      statuses: widget.statuses,
+                                      onChanged: _reload,
+                                    ),
+                            ),
+                          ],
+                        );
+                      },
+                    );
+                  },
                 ),
-              ],
-            )
-          : ListView.builder(
-              controller: _scrollController,
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-              physics: const AlwaysScrollableScrollPhysics(),
-              itemCount: _items.length + 1,
-              itemBuilder: (context, index) {
-                if (index == _items.length) {
-                  return BottomLoadingIndicator(isLoading: _isLoadingMore);
+        ),
+        if (_showBackToTop)
+          Positioned(
+            right: 16,
+            bottom: 16,
+            child: FloatingActionButton.small(
+              heroTag: null,
+              tooltip: 'အပေါ်ဆုံးသို့ ပြန်သွားရန်',
+              onPressed: () {
+                _scrollController.jumpTo(0);
+                if (_showBackToTop) {
+                  setState(() => _showBackToTop = false);
                 }
-
-                final d = _items[index];
-                return DonationCard(
-                  key: ValueKey(d.id),
-                  donation: d,
-                  repo: widget.repo,
-                  user: widget.user,
-                  mine: widget.mine,
-                  statuses: widget.statuses,
-                  onChanged: _reload,
-                );
               },
+              child: const Icon(Icons.arrow_upward),
             ),
+          ),
+      ],
     );
   }
 }

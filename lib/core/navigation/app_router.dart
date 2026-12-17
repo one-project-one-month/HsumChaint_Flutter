@@ -32,18 +32,33 @@ class AppRouter {
       GoRoute(
         path: '/login',
         name: AppRoutes.loginName,
-        builder: (_, state) => const MobileAuthScreen(),
+        pageBuilder: (_, state) => const NoTransitionPage(
+          key: ValueKey('mobile-auth-page'),
+          child: MobileAuthScreen(key: ValueKey('mobile-auth-screen')),
+        ),
       ),
       GoRoute(
         path: '/user_signup',
         name: AppRoutes.userSignupName,
-        builder: (_, state) => const MobileAuthScreen(register: true),
+        pageBuilder: (_, state) => const NoTransitionPage(
+          key: ValueKey('mobile-auth-page'),
+          child: MobileAuthScreen(
+            key: ValueKey('mobile-auth-screen'),
+            register: true,
+          ),
+        ),
       ),
       GoRoute(
         path: '/monk_signup',
         name: AppRoutes.monkSignupName,
-        builder: (_, state) =>
-            const MobileAuthScreen(register: true, monk: true),
+        pageBuilder: (_, state) => const NoTransitionPage(
+          key: ValueKey('mobile-auth-page'),
+          child: MobileAuthScreen(
+            key: ValueKey('mobile-auth-screen'),
+            register: true,
+            monk: true,
+          ),
+        ),
       ),
       GoRoute(
         path: AppRoutes.optPath,

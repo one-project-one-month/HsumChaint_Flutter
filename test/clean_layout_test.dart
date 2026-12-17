@@ -1,7 +1,6 @@
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:intl/intl.dart';
 import 'package:get/get.dart';
 import 'package:hsum_chaint/data/providers/auth_provider.dart';
 import 'package:hsum_chaint/data/repositories/auth_repository.dart';
@@ -10,11 +9,13 @@ import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/core/theme/app_theme.dart';
 import 'package:hsum_chaint/core/theme/theme_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hsum_chaint/data/models/mobile_models.dart';
 import 'package:hsum_chaint/data/models/user_model.dart';
 import 'package:hsum_chaint/data/repositories/mobile_repository.dart';
 import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/features/mobile/donations_screen.dart';
+import 'package:hsum_chaint/features/mobile/full_calendar_screen.dart';
 import 'widget_test.dart' as fixtures;
 
 void main() {
@@ -41,21 +42,31 @@ void main() {
     );
     await tester.pumpAndSettle();
     final month = DateTime.now();
-    final label =
-        '${DateFormat.yMMMd('my').format(DateTime(month.year, month.month, 15))} · 0 လှူဒါန်းမှု';
-    await tester.ensureVisible(find.bySemanticsLabel(label));
-    await tester.tap(find.bySemanticsLabel(label));
+    final dayFinder = find.bySemanticsLabel(
+      RegExp(
+        '^${RegExp.escape(burmeseDayMonth(DateTime(month.year, month.month, 15)))}',
+      ),
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
     await tester.pumpAndSettle();
-    expect(find.text('ရက်အားလုံး'), findsOneWidget);
-    expect(adapter.requests, hasLength(1));
-    await tester.tap(find.text('ရက်အားလုံး'));
+    await tester.tap(dayFinder);
     await tester.pumpAndSettle();
-    expect(find.text('ရက်အားလုံး'), findsNothing);
+    expect(find.byType(FullCalendarScreen), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.endsWith('/calendar')),
+      hasLength(1),
+    );
+    await tester.tap(find.byTooltip('နောက်သို့'));
+    await tester.pumpAndSettle();
+    expect(find.byType(FullCalendarScreen), findsNothing);
     await tester.ensureVisible(find.text('ယနေ့'));
     await tester.tap(find.text('ယနေ့'));
     await tester.pumpAndSettle();
-    expect(find.text('ရက်အားလုံး'), findsOneWidget);
-    expect(adapter.requests, hasLength(1));
+    expect(find.byType(DayDonationsScreen), findsOneWidget);
+    expect(
+      adapter.requests.where((r) => r.path.endsWith('/calendar')),
+      hasLength(1),
+    );
     expect(tester.takeException(), isNull);
   });
 
@@ -125,25 +136,27 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.text('စစ်ထုတ်ရန်'));
+      await tester.tap(find.text('ကျောင်းတိုက်များ'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('အားလုံး'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('ကပ်လှူပြီးစီး').last);
       await tester.tap(find.text('ကပ်လှူပြီးစီး').last);
       await tester.pumpAndSettle();
-      expect(adapter.requests, hasLength(1));
+      Iterable<dynamic> calendarCalls() =>
+          adapter.requests.where((r) => r.path.endsWith('/calendar'));
+      expect(calendarCalls(), hasLength(1));
       await tester.tap(find.text('ရလဒ်များ ပြရန်'));
       await tester.pumpAndSettle();
-      expect(adapter.requests, hasLength(2));
-      expect(adapter.requests.last.queryParameters['status'], 3);
+      expect(calendarCalls(), hasLength(2));
+      expect(calendarCalls().last.queryParameters['status'], 3);
       await tester.tap(find.text('စစ်ထုတ်ထားသည်'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('စစ်ထုတ်မှုများ ရှင်းရန်'));
       await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('ပိတ်ရန်'));
       await tester.pumpAndSettle();
-      expect(adapter.requests, hasLength(2));
+      expect(calendarCalls(), hasLength(2));
       expect(find.text('စစ်ထုတ်ထားသည်'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
@@ -198,8 +211,8 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.byType(NavigationDestination),
-          size.width >= 1000 ? findsNothing : findsNWidgets(5),
+          find.byType(NotchedBottomNavItem),
+          size.width >= 1000 ? findsNothing : findsNWidgets(4),
         );
         if (size.width >= 1000) expect(find.byType(ListTile), findsNWidgets(5));
         expect(tester.takeException(), isNull);
@@ -207,4 +220,63 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );
+
+  testWidgets('wide-screen calendar cards show backend status names', (
+    tester,
+  ) async {
+    // Arrange
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final adapter = fixtures.FakeAdapter((req) {
+      if (req.path.contains('upcoming')) return fixtures.ok(null);
+      return fixtures.ok({
+        'totalDonationsCount': 1,
+        'totalAmount': 25000,
+        'days': [
+          {
+            'day': 5,
+            'donationsCount': 1,
+            'donations': [
+              {
+                'id': 91,
+                'donorId': 7,
+                'monasterySpaceId': 4,
+                'donationType': 0,
+                'status': DonationStatus.completed,
+                'amount': 25000,
+              },
+            ],
+          },
+        ],
+      });
+    });
+
+    // Act
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.lightTheme,
+        home: Scaffold(
+          body: CalendarScreen(
+            repo: MobileRepository(fixtures.service(adapter)),
+            user: UserModel.fromJson(fixtures.session),
+            mine: const [],
+            statuses: const [
+              DonationStatusItem(
+                id: DonationStatus.completed,
+                name: 'Completed',
+                label: 'ပြီးမြောက်ပြီး',
+              ),
+            ],
+            onChanged: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Assert
+    expect(find.text('ပြီးမြောက်ပြီး'), findsOneWidget);
+  });
 }

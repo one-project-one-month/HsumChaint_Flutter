@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hsum_chaint/core/theme/app_theme.dart';
 import 'package:hsum_chaint/core/theme/theme_controller.dart';
 import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/features/mobile/profile_screen.dart';
+import 'package:hsum_chaint/presentation/helpers/dialog_helper.dart';
 import 'package:hsum_chaint/presentation/widgets/primary_button.dart';
 
 double contrast(Color a, Color b) {
@@ -25,9 +27,9 @@ void main() {
         Get.put(await SharedPreferences.getInstance());
         final controller = Get.put(ThemeController());
         expect(controller.themeMode, switch (value) {
-          'light' => ThemeMode.light,
+          'system' => ThemeMode.system,
           'dark' => ThemeMode.dark,
-          _ => ThemeMode.system,
+          _ => ThemeMode.light,
         });
         await controller.setThemeMode(ThemeMode.dark);
         expect(Get.find<SharedPreferences>().getString('theme_mode'), 'dark');
@@ -173,6 +175,7 @@ void main() {
       for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
         await tester.pumpWidget(
           MaterialApp(
+            key: ValueKey(theme.brightness),
             theme: theme,
             home: Scaffold(
               body: Column(
@@ -208,4 +211,153 @@ void main() {
       semantics.dispose();
     },
   );
+
+  testWidgets(
+    'all six donation statuses have distinct badge background colours in light and dark',
+    (tester) async {
+      // Arrange & Act
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        final backgrounds = <Color>{};
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey(theme.brightness),
+            theme: theme,
+            home: Scaffold(
+              body: Column(
+                children: [
+                  for (var id = 0; id < 6; id++)
+                    StatusBadge(status: id, label: 'Status $id'),
+                ],
+              ),
+            ),
+          ),
+        );
+
+        // Assert
+        final containers = tester.widgetList<Container>(
+          find.descendant(
+            of: find.byType(StatusBadge),
+            matching: find.byType(Container),
+          ),
+        );
+        for (final container in containers) {
+          final decoration = container.decoration as BoxDecoration?;
+          if (decoration?.color != null) {
+            backgrounds.add(decoration!.color!);
+          }
+        }
+        expect(backgrounds.length, 6);
+      }
+    },
+  );
+
+  testWidgets(
+    'theme error roles, dialog surface, status contrast, and logout dialog contrast meet AA',
+    (tester) async {
+      for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+        final scheme = theme.colorScheme;
+        expect(
+          contrast(scheme.error, scheme.onError),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrast(scheme.errorContainer, scheme.onErrorContainer),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(theme.dialogTheme.backgroundColor, scheme.surface);
+
+        // Logout dialog buttons: cancel (onSurfaceVariant on surface), confirm (onError on error)
+        expect(
+          contrast(scheme.onSurfaceVariant, scheme.surface),
+          greaterThanOrEqualTo(4.5),
+        );
+        expect(
+          contrast(scheme.onError, scheme.error),
+          greaterThanOrEqualTo(4.5),
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey(theme.brightness),
+            theme: theme,
+            home: Builder(
+              builder: (context) {
+                final pending = donationStatusColors(context, 0);
+                expect(scheme.primaryContainer, isNot(pending.fill));
+
+                for (var s = 0; s < 6; s++) {
+                  final c = donationStatusColors(context, s);
+                  expect(
+                    contrast(c.text, c.fill),
+                    greaterThanOrEqualTo(4.5),
+                    reason: 'status $s badge text contrast',
+                  );
+                }
+                for (var s = 0; s < 4; s++) {
+                  final c = donationStatusColors(context, s);
+                  expect(
+                    contrast(c.dot, scheme.surface),
+                    greaterThanOrEqualTo(3.0),
+                    reason: 'status $s dot on card',
+                  );
+                  expect(
+                    contrast(c.dot, c.cell),
+                    greaterThanOrEqualTo(3.0),
+                    reason: 'status $s dot on cell tint',
+                  );
+                }
+                return const SizedBox.shrink();
+              },
+            ),
+          ),
+        );
+      }
+    },
+  );
+
+  testWidgets('prompt dialog closes on cancel and on confirm', (tester) async {
+    // Arrange: same router setup as the app, where Get.isDialogOpen stays false
+    final router = GoRouter(
+      navigatorKey: Get.key,
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('home')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      GetMaterialApp.router(
+        theme: AppTheme.lightTheme,
+        routeInformationProvider: router.routeInformationProvider,
+        routeInformationParser: router.routeInformationParser,
+        routerDelegate: router.routerDelegate,
+      ),
+    );
+    await tester.pumpAndSettle();
+    var confirmed = 0;
+
+    for (final (button, expected) in [('No', 0), ('Yes', 1)]) {
+      DialogHelper.showPromptDialog(
+        title: 'Title',
+        description: 'Description',
+        confirmText: 'Yes',
+        cancelText: 'No',
+        destructive: true,
+        onConfirm: () => confirmed++,
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      // Act
+      await tester.tap(find.text(button));
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('home'), findsOneWidget);
+      expect(confirmed, expected);
+    }
+  });
 }
