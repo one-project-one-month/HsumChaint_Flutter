@@ -322,7 +322,7 @@ class AuthController extends GetxController {
       description: 'အကောင့်မှ ထွက်ရန် သေချာပါသလား။',
       confirmText: 'ထွက်မည်',
       cancelText: 'မထွက်ပါ',
-      confirmTextColor: Colors.redAccent,
+      destructive: true,
       onConfirm: () async {
         final refreshToken = currentUser.value?.refreshToken;
         final (failure, ok) = await _authRepository.logout(
@@ -426,7 +426,9 @@ class AuthController extends GetxController {
     if (failure != null || !ok) {
       DialogHelper.showErrorSnackbar(
         title: 'ကုဒ် ပို့မရပါ',
-        message: failure?.message ?? 'စကားဝှက် ပြန်လည်သတ်မှတ်ရန် ကုဒ်ပေးပို့၍ မရသေးပါ။',
+        message:
+            failure?.message ??
+            'စကားဝှက် ပြန်လည်သတ်မှတ်ရန် ကုဒ်ပေးပို့၍ မရသေးပါ။',
       );
       return false;
     }

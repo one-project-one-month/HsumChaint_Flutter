@@ -17,6 +17,7 @@ class DialogHelper {
     }
     return trimmed;
   }
+
   /// Show error dialog
   static void showErrorDialog({
     String title = 'Error',
@@ -80,8 +81,9 @@ class DialogHelper {
     required VoidCallback onConfirm,
     String confirmText = 'Confirm',
     String cancelText = 'Cancel',
-    Color? confirmTextColor,
+    bool destructive = false,
   }) {
+    final scheme = Get.theme.colorScheme;
     Get.dialog(
       AlertDialog(
         title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
@@ -90,25 +92,26 @@ class DialogHelper {
         actions: [
           TextButton(
             onPressed: () {
-              if (Get.isDialogOpen ?? false) Get.back();
+              Get.key.currentState?.pop();
             },
-            child: Text(cancelText, style: const TextStyle(color: Colors.grey)),
+            child: Text(
+              cancelText,
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
           ),
           ElevatedButton(
             onPressed: () {
-              if (Get.isDialogOpen ?? false) Get.back();
+              Get.key.currentState?.pop();
               onConfirm();
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: confirmTextColor ?? Get.theme.primaryColor,
+              backgroundColor: destructive ? scheme.error : scheme.primary,
+              foregroundColor: destructive ? scheme.onError : scheme.onPrimary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(8),
               ),
             ),
-            child: Text(
-              confirmText,
-              style: const TextStyle(color: Colors.white),
-            ),
+            child: Text(confirmText),
           ),
         ],
       ),
@@ -151,7 +154,7 @@ class DialogHelper {
       title,
       safeMessage,
       snackPosition: SnackPosition.BOTTOM,
-      backgroundColor: const Color(0xFFB91C1C),
+      backgroundColor: const Color(0xFFA8123C),
       colorText: Colors.white,
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 20),
       borderRadius: 12,
