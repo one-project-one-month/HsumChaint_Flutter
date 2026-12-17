@@ -2,7 +2,9 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hsum_chaint/features/home/screens/home_screen.dart';
+import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart' hide fail;
 import 'package:get/get.dart';
@@ -804,15 +806,15 @@ void main() {
     'monk donations screen starts on all monasteries without monasterySpaceId',
     (tester) async {
       // Arrange
-      final adapter = QueueAdapter(
-        (_) => okJson({
-          'items': const [],
-          'pagination': {
+      final adapter = FakeAdapter(
+        (_) => ok(
+          const [],
+          pagination: {
             'nextCursor': null,
             'hasNextPage': false,
             'pageSize': 15,
           },
-        }),
+        ),
       );
 
       // Act
@@ -823,7 +825,7 @@ void main() {
             body: DonationsScreen(
               repo: MobileRepository(service(adapter)),
               user: monk,
-              mine: [testMonastery],
+              mine: mine,
               onChanged: () {},
             ),
           ),
@@ -845,10 +847,10 @@ void main() {
     (tester) async {
       // Arrange
       final navigated = <String>[];
-      final adapter = QueueAdapter((req) {
-        if (req.path.contains('/notifications/feed')) {
-          return okJson({
-            'items': [
+      final adapter = FakeAdapter((req) {
+        if (req.path.contains('/notification/feed')) {
+          return ok(
+            [
               {
                 'id': 1,
                 'type': 1,
@@ -864,14 +866,14 @@ void main() {
                 'isRead': true,
               },
             ],
-            'pagination': {
+            pagination: {
               'nextCursor': null,
               'hasNextPage': false,
               'pageSize': 15,
             },
-          });
+          );
         }
-        return okJson(null);
+        return ok(null);
       });
 
       await tester.pumpWidget(
@@ -890,9 +892,9 @@ void main() {
       await tester.pumpAndSettle();
 
       // Act
-      await tester.tap(find.text('အလှူအသစ်'));
+      await tester.tap(find.text('ကျောင်းတိုက်သို့ အလှူအသစ်ရောက်ရှိပါသည်'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('ဖိတ်ကြားချက်'));
+      await tester.tap(find.text('ကျောင်းတိုက်သို့ ဖိတ်ကြားထားပါသည်'));
       await tester.pumpAndSettle();
 
       // Assert
@@ -901,14 +903,14 @@ void main() {
   );
 
   testWidgets(
-    'reject button opens dedicated reject sheet without accept and sends status 4 with reason',
+    'reject button on card opens dedicated reject sheet without accept and sends status 4 with reason',
     (tester) async {
       // Arrange
-      final adapter = QueueAdapter((_) => okJson(null));
+      final adapter = FakeAdapter((_) => ok(null));
       final donation = Donation.fromJson(const {
         'id': 42,
         'donorId': 1,
-        'monasterySpaceId': 1,
+        'monasterySpaceId': 4,
         'donationType': 0,
         'status': 0,
         'amount': 10000,
@@ -920,7 +922,7 @@ void main() {
           home: Scaffold(
             body: DonationCard(
               donation: donation,
-              mine: [testMonastery],
+              mine: mine,
               repo: MobileRepository(service(adapter)),
               user: monk,
               onChanged: () {},
@@ -956,6 +958,89 @@ void main() {
     },
   );
 
+  testWidgets(
+    'reject button on detail page opens dedicated reject sheet without accept and sends status 4 with reason',
+    (tester) async {
+      // Arrange
+      final adapter = FakeAdapter((req) {
+        if (req.method == 'GET') {
+          return ok({
+            'id': 42,
+            'donorId': 1,
+            'monasterySpaceId': 4,
+            'donationType': 0,
+            'status': 0,
+            'amount': 10000,
+            'note': 'မူလမှတ်ချက်',
+          });
+        }
+        return ok(null);
+      });
+      final donation = Donation.fromJson(const {
+        'id': 42,
+        'donorId': 1,
+        'monasterySpaceId': 4,
+        'donationType': 0,
+        'status': 0,
+        'amount': 10000,
+        'note': 'မူလမှတ်ချက်',
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: DonationDetailPage(
+            donation: donation,
+            mine: mine,
+            repo: MobileRepository(service(adapter)),
+            user: monk,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Act: open reject sheet and verify note warning & no Accept button
+      final rejectBtn = find.widgetWithText(OutlinedButton, 'ငြင်းပယ်မည်');
+      await tester.ensureVisible(rejectBtn);
+      await tester.tap(rejectBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('အလှူကို ငြင်းပယ်ရန်'), findsOneWidget);
+      expect(find.text('လက်ခံရန်'), findsNothing);
+      expect(
+        find.text(
+          'အကြောင်းရင်း ထည့်သွင်းပါက လက်ရှိ မှတ်ချက်ကို အစားထိုးပါမည်။',
+        ),
+        findsOneWidget,
+      );
+
+      // Cancel sends no review request
+      await tester.tap(find.text('မလုပ်တော့ပါ'));
+      await tester.pumpAndSettle();
+      expect(
+        adapter.requests.where((r) => r.path.contains('/review')),
+        isEmpty,
+      );
+
+      // Re-open, enter reason, and confirm
+      await tester.tap(rejectBtn);
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'ခရီးသွားရန်ရှိပါသည်');
+      await tester.tap(find.widgetWithText(FilledButton, 'ငြင်းပယ်မည်'));
+      await tester.pumpAndSettle();
+
+      // Assert
+      final reviewReqs = adapter.requests
+          .where((r) => r.path.contains('/review'))
+          .toList();
+      expect(reviewReqs, hasLength(1));
+      expect(reviewReqs.first.data, {
+        'status': 4,
+        'note': 'ခရီးသွားရန်ရှိပါသည်',
+      });
+    },
+  );
+
   testWidgets('bottom nav tabs and + button expose semantics tap action', (
     tester,
   ) async {
@@ -963,30 +1048,36 @@ void main() {
     var tappedIndex = -1;
     var createTapped = false;
     final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
 
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.lightTheme,
         home: Scaffold(
           bottomNavigationBar: NotchedBottomNavBar(
-            items: const [
-              NavTabItem(
-                label: 'ပြက္ခဒိန်',
-                icon: Icons.calendar_today,
-                selectedIcon: Icons.calendar_today,
-              ),
-              NavTabItem(
-                label: 'အလှူများ',
-                icon: Icons.volunteer_activism,
-                selectedIcon: Icons.volunteer_activism,
-              ),
+            selectedIndex: 0,
+            labels: const [
+              'ပြက္ခဒိန်',
+              'အလှူများ',
+              'ကျောင်းတိုက်',
+              'ပရိုဖိုင်',
             ],
-            currentIndex: 0,
-            onTap: (i) => tappedIndex = i,
+            icons: const [
+              Icons.calendar_today,
+              Icons.volunteer_activism,
+              Icons.temple_buddhist_outlined,
+              Icons.person_outline,
+            ],
+            activeIcons: const [
+              Icons.calendar_today,
+              Icons.volunteer_activism,
+              Icons.temple_buddhist,
+              Icons.person,
+            ],
+            reduceMotion: true,
             canCreate: true,
             createLabel: 'အလှူအသစ်တင်ရန်',
-            onCreate: () => createTapped = true,
+            onTabSelected: (i) => tappedIndex = i,
+            onCreatePressed: () => createTapped = true,
           ),
         ),
       ),
@@ -999,19 +1090,255 @@ void main() {
       find.bySemanticsLabel('အလှူအသစ်တင်ရန်'),
     );
     expect(tabNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
-    expect(createNode.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+    expect(
+      createNode.getSemanticsData().hasAction(SemanticsAction.tap),
+      isTrue,
+    );
 
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      tabNode.id,
-      SemanticsAction.tap,
-    );
-    tester.binding.pipelineOwner.semanticsOwner!.performAction(
-      createNode.id,
-      SemanticsAction.tap,
-    );
+    tester.semantics.tap(find.semantics.byLabel('အလှူများ'));
+    tester.semantics.tap(find.semantics.byLabel('အလှူအသစ်တင်ရန်'));
+    await tester.pump();
 
     // Assert
     expect(tappedIndex, 1);
     expect(createTapped, isTrue);
+    handle.dispose();
   });
+
+  testWidgets(
+    'calendar hides old dots and dims summary during arrow, month sheet, chip change, and error retry',
+    (tester) async {
+      // Arrange
+      final now = DateTime.now();
+      final pendingCompleters = <Completer<ResponseBody>>[];
+
+      ResponseBody monthPayload(int totalCount, int dayNum) => ok({
+        'totalDonationsCount': totalCount,
+        'totalAmount': totalCount * 10000,
+        'days': [
+          {
+            'day': dayNum,
+            'donationsCount': totalCount,
+            'donations': [
+              {
+                'id': dayNum * 10 + totalCount,
+                'donorId': 1,
+                'monasterySpaceId': 4,
+                'donationType': 0,
+                'status': 0,
+                'amount': 10000,
+              },
+            ],
+          },
+        ],
+      });
+
+      var calendarCalls = 0;
+      final adapter = FakeAdapter((req) {
+        if (req.path.contains('upcoming')) return ok(null);
+        calendarCalls++;
+        if (calendarCalls == 1) {
+          return monthPayload(3, 5);
+        }
+        final c = Completer<ResponseBody>();
+        pendingCompleters.add(c);
+        return c.future;
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: CalendarScreen(
+              repo: MobileRepository(service(adapter)),
+              user: monk,
+              mine: mine,
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ShimmerSkeletonList), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      // 1. Arrow next month: stays in place (no skeleton), shows progress bar, dims summary
+      await tester.tap(find.byTooltip('နောက်လ'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.byType(ShimmerSkeletonList), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      final dimmedSummary = tester.widgetList<AnimatedOpacity>(
+        find.byType(AnimatedOpacity),
+      );
+      expect(dimmedSummary.any((w) => w.opacity < 1.0), isTrue);
+
+      pendingCompleters.removeAt(0).complete(monthPayload(2, 10));
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      // 2. Month sheet: open picker, pick another year, confirm -> hides old data while loading
+      final nextMonth = DateTime(now.year, now.month + 1);
+      await tester.tap(find.text(burmeseMonthYear(nextMonth)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('နောက်နှစ်'));
+      await tester.pump();
+      await tester.tap(find.text('အတည်ပြုမည်'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .any((w) => w.opacity < 1.0),
+        isTrue,
+      );
+      pendingCompleters.removeAt(0).complete(monthPayload(1, 12));
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+
+      // 3. Monastery chip change -> hides old data while loading
+      await tester.tap(find.widgetWithText(ChoiceChip, 'ကျောင်းတိုက်'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .any((w) => w.opacity < 1.0),
+        isTrue,
+      );
+      pendingCompleters.removeAt(0).complete(monthPayload(4, 15));
+      await tester.pumpAndSettle();
+
+      // 4. Failed load followed by retry -> retry stays stale (no old dots flashing)
+      await tester.tap(find.byTooltip('နောက်လ'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      pendingCompleters.removeAt(0).complete(fail(500, 'Server error'));
+      await tester.pumpAndSettle();
+      expect(find.text('ပြန်လည် ကြိုးစားမည်'), findsOneWidget);
+
+      await tester.tap(find.text('ပြန်လည် ကြိုးစားမည်'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+        tester
+            .widgetList<AnimatedOpacity>(find.byType(AnimatedOpacity))
+            .any((w) => w.opacity < 1.0),
+        isTrue,
+      );
+      pendingCompleters.removeAt(0).complete(monthPayload(1, 20));
+      await tester.pumpAndSettle();
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    },
+  );
+
+  testWidgets('date and time pickers show Burmese text and themed surfaces', (
+    tester,
+  ) async {
+    // Arrange
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('my'),
+          supportedLocales: const [Locale('my'), Locale('en')],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
+          theme: theme,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => ElevatedButton(
+                onPressed: () => pickDateTime(context),
+                child: const Text('Pick'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      // Act: open date picker
+      await tester.tap(find.text('Pick'));
+      await tester.pumpAndSettle();
+
+      // Assert date picker confirm button and Burmese help text
+      expect(find.text('ရွေးမည်'), findsOneWidget);
+      expect(find.text('OK'), findsNothing);
+      expect(theme.datePickerTheme.backgroundColor, theme.colorScheme.surface);
+
+      // Proceed to time picker
+      await tester.tap(find.text('ရွေးမည်'));
+      await tester.pumpAndSettle();
+
+      // Assert time picker confirm button and theme surface
+      expect(find.text('ရွေးမည်'), findsOneWidget);
+      expect(find.text('OK'), findsNothing);
+      expect(theme.timePickerTheme.backgroundColor, theme.colorScheme.surface);
+
+      // Dismiss time picker
+      await tester.tap(find.text('ရွေးမည်'));
+      await tester.pumpAndSettle();
+    }
+  });
+
+  testWidgets(
+    'delete monastery dialog shows monastery name with red button and cancel sends nothing',
+    (tester) async {
+      // Arrange
+      final adapter = FakeAdapter((req) {
+        if (req.path.contains('permissions')) {
+          return ok(['Space.ViewMembers', 'Space.Delete']);
+        }
+        if (req.path.contains('/members')) {
+          return ok(
+            const [],
+            pagination: {
+              'nextCursor': null,
+              'hasNextPage': false,
+              'pageSize': 15,
+            },
+          );
+        }
+        if (req.path.contains('/roles')) {
+          return ok(const []);
+        }
+        return ok(null);
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: MonasteryDetails(
+            repo: MobileRepository(service(adapter)),
+            monastery: mine.first,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Act: open delete dialog
+      final deleteBtn = find.text('ကျောင်းတိုက်ဖျက်ရန်');
+      await tester.ensureVisible(deleteBtn);
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+
+      // Assert: dialog shows monastery name and red confirm button
+      expect(
+        find.textContaining('ကျောင်းတိုက် ကို ဖျက်လိုက်ပါက'),
+        findsOneWidget,
+      );
+      final confirmBtn = tester.widget<FilledButton>(
+        find.widgetWithText(FilledButton, 'ကျောင်းတိုက်ကို ဖျက်မည်'),
+      );
+      final bg = confirmBtn.style?.backgroundColor?.resolve({});
+      expect(bg, AppTheme.lightTheme.colorScheme.error);
+
+      // Act: cancel
+      await tester.tap(find.text('မလုပ်တော့ပါ'));
+      await tester.pumpAndSettle();
+
+      // Assert: no DELETE request sent
+      expect(adapter.requests.where((r) => r.method == 'DELETE'), isEmpty);
+    },
+  );
 }
