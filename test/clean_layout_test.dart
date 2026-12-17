@@ -140,8 +140,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('အားလုံး'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('ကပ်လှူပြီးစီး').last);
-      await tester.tap(find.text('ကပ်လှူပြီးစီး').last);
+      await tester.ensureVisible(find.text('လှူဒါန်းမှုပြီးစီး').last);
+      await tester.tap(find.text('လှူဒါန်းမှုပြီးစီး').last);
       await tester.pumpAndSettle();
       Iterable<dynamic> calendarCalls() =>
           adapter.requests.where((r) => r.path.endsWith('/calendar'));
