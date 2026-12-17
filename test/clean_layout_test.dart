@@ -41,10 +41,14 @@ void main() {
     );
     await tester.pumpAndSettle();
     final month = DateTime.now();
-    final label =
-        '${burmeseDayMonth(DateTime(month.year, month.month, 15))} · ၀ လှူဒါန်းမှု';
-    await tester.ensureVisible(find.bySemanticsLabel(label));
-    await tester.tap(find.bySemanticsLabel(label));
+    final dayFinder = find.bySemanticsLabel(
+      RegExp(
+        '^${RegExp.escape(burmeseDayMonth(DateTime(month.year, month.month, 15)))}',
+      ),
+    );
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(dayFinder);
     await tester.pumpAndSettle();
     expect(find.byType(DayDonationsScreen), findsOneWidget);
     expect(
