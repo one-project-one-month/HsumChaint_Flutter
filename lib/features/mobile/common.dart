@@ -489,41 +489,125 @@ Future<DateTime?> pickDateTime(
   return DateTime(date.year, date.month, date.day, time.hour, time.minute);
 }
 
-/// Dark-mode (background, foreground, border) tuples for [StatusBadge].
-const statusDarkGreen = (
-  Color(0xFF0F2E24),
-  Color(0xFF6EE7B7),
-  Color(0xFF14513D),
-);
+typedef DonationStatusColors = ({
+  Color fill,
+  Color text,
+  Color border,
+  Color dot,
+  Color cell,
+});
 
-/// Dark amber status colors.
-const statusDarkAmber = (
-  Color(0xFF3B2A0A),
-  Color(0xFFFCD34D),
-  Color(0xFF5C430F),
-);
-
-/// Dark blue status colors.
-const statusDarkBlue = (
-  Color(0xFF172554),
-  Color(0xFF93C5FD),
-  Color(0xFF1E3A8A),
-);
-
-/// Dark red status colors.
-const statusDarkRed = (Color(0xFF3B1212), Color(0xFFFCA5A5), Color(0xFF5C1D1D));
-
-const statusDarkCompleted = (
-  Color(0xFF15803D),
-  Color(0xFFFFFFFF),
-  Color(0xFF22C55E),
-);
-
-const statusDarkCancelled = (
-  Color(0xFF292524),
-  Color(0xFFD6D3D1),
-  Color(0xFF57534E),
-);
+/// Shared status colours for badges, calendar dots, and day cell tints.
+DonationStatusColors donationStatusColors(BuildContext context, int status) {
+  final theme = Theme.of(context);
+  final scheme = theme.colorScheme;
+  final dark = theme.brightness == Brightness.dark;
+  return switch (status) {
+    DonationStatus.pendingReview =>
+      dark
+          ? (
+              fill: const Color(0xFF3B2A0A),
+              text: const Color(0xFFFCD34D),
+              border: const Color(0xFF5C430F),
+              dot: const Color(0xFFFBBF24),
+              cell: const Color(0xFF3B2A0A),
+            )
+          : (
+              fill: const Color(0xFFFEF3C7),
+              text: const Color(0xFF92400E),
+              border: const Color(0xFFFDE68A),
+              dot: const Color(0xFFC26A05),
+              cell: const Color(0xFFFEF3C7),
+            ),
+    DonationStatus.accepted =>
+      dark
+          ? (
+              fill: const Color(0xFF0F2E24),
+              text: const Color(0xFF6EE7B7),
+              border: const Color(0xFF14513D),
+              dot: const Color(0xFF6EE7B7),
+              cell: const Color(0xFF0F2E24),
+            )
+          : (
+              fill: const Color(0xFFECFDF5),
+              text: const Color(0xFF065F46),
+              border: const Color(0xFFA7F3D0),
+              dot: const Color(0xFF059669),
+              cell: const Color(0xFFECFDF5),
+            ),
+    DonationStatus.scheduled =>
+      dark
+          ? (
+              fill: const Color(0xFF172554),
+              text: const Color(0xFF93C5FD),
+              border: const Color(0xFF1E3A8A),
+              dot: const Color(0xFF60A5FA),
+              cell: const Color(0xFF172554),
+            )
+          : (
+              fill: const Color(0xFFEFF6FF),
+              text: const Color(0xFF1E40AF),
+              border: const Color(0xFFBFDBFE),
+              dot: const Color(0xFF2563EB),
+              cell: const Color(0xFFEFF6FF),
+            ),
+    DonationStatus.completed =>
+      dark
+          ? (
+              fill: const Color(0xFF15803D),
+              text: const Color(0xFFFFFFFF),
+              border: const Color(0xFF22C55E),
+              dot: const Color(0xFF16A34A),
+              cell: const Color(0xFF14351F),
+            )
+          : (
+              fill: const Color(0xFF166534),
+              text: const Color(0xFFFFFFFF),
+              border: const Color(0xFF166534),
+              dot: const Color(0xFF166534),
+              cell: const Color(0xFFDCFCE7),
+            ),
+    DonationStatus.rejected =>
+      dark
+          ? (
+              fill: const Color(0xFF4A1526),
+              text: const Color(0xFFFFA3B1),
+              border: const Color(0xFF8A2A45),
+              dot: const Color(0xFFFFA3B1),
+              cell: const Color(0xFF4A1526),
+            )
+          : (
+              fill: const Color(0xFFFFE4E6),
+              text: const Color(0xFF9F1239),
+              border: const Color(0xFFFECDD3),
+              dot: const Color(0xFF9F1239),
+              cell: const Color(0xFFFFE4E6),
+            ),
+    DonationStatus.cancelled =>
+      dark
+          ? (
+              fill: const Color(0xFF292524),
+              text: const Color(0xFFD6D3D1),
+              border: const Color(0xFF57534E),
+              dot: const Color(0xFFD6D3D1),
+              cell: const Color(0xFF292524),
+            )
+          : (
+              fill: const Color(0xFFF5F5F4),
+              text: const Color(0xFF44403C),
+              border: const Color(0xFFD6D3D1),
+              dot: const Color(0xFF44403C),
+              cell: const Color(0xFFF5F5F4),
+            ),
+    _ => (
+      fill: scheme.surfaceContainerHighest,
+      text: scheme.onSurfaceVariant,
+      border: scheme.outlineVariant,
+      dot: scheme.onSurfaceVariant,
+      cell: scheme.surfaceContainerHighest,
+    ),
+  };
+}
 
 /// Uses the backend donation status values.
 class StatusBadge extends StatelessWidget {
@@ -532,71 +616,20 @@ class StatusBadge extends StatelessWidget {
   const StatusBadge({super.key, required this.status, required this.label});
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final (background, foreground, border) = dark
-        ? switch (status) {
-            DonationStatus.pendingReview => statusDarkAmber,
-            DonationStatus.accepted => statusDarkGreen,
-            DonationStatus.scheduled => statusDarkBlue,
-            DonationStatus.completed => statusDarkCompleted,
-            DonationStatus.rejected => statusDarkRed,
-            DonationStatus.cancelled => statusDarkCancelled,
-            _ => (
-              Theme.of(context).colorScheme.primaryContainer,
-              Theme.of(context).colorScheme.onPrimaryContainer,
-              Theme.of(context).colorScheme.outlineVariant,
-            ),
-          }
-        : switch (status) {
-            DonationStatus.pendingReview => (
-              const Color(0xFFFEF3C7),
-              const Color(0xFF92400E),
-              const Color(0xFFFDE68A),
-            ),
-            DonationStatus.accepted => (
-              const Color(0xFFECFDF5),
-              const Color(0xFF065F46),
-              const Color(0xFFA7F3D0),
-            ),
-            DonationStatus.scheduled => (
-              const Color(0xFFEFF6FF),
-              const Color(0xFF1E40AF),
-              const Color(0xFFBFDBFE),
-            ),
-            DonationStatus.completed => (
-              const Color(0xFF166534),
-              const Color(0xFFFFFFFF),
-              const Color(0xFF166534),
-            ),
-            DonationStatus.rejected => (
-              const Color(0xFFFEE2E2),
-              const Color(0xFF991B1B),
-              const Color(0xFFFECACA),
-            ),
-            DonationStatus.cancelled => (
-              const Color(0xFFF5F5F4),
-              const Color(0xFF44403C),
-              const Color(0xFFD6D3D1),
-            ),
-            _ => (
-              Theme.of(context).colorScheme.primaryContainer,
-              Theme.of(context).colorScheme.onPrimaryContainer,
-              Theme.of(context).colorScheme.outlineVariant,
-            ),
-          };
+    final colors = donationStatusColors(context, status);
     return Semantics(
       label: label,
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          color: background,
-          border: Border.all(color: border),
+          color: colors.fill,
+          border: Border.all(color: colors.border),
           borderRadius: BorderRadius.circular(24),
         ),
         child: Text(
           label,
-          style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
+          style: TextStyle(color: colors.text, fontWeight: FontWeight.w600),
         ),
       ),
     );
