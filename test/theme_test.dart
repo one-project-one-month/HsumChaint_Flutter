@@ -307,18 +307,15 @@ void main() {
                     greaterThanOrEqualTo(4.5),
                     reason: 'status $s badge text contrast',
                   );
-                }
-                for (var s = 0; s < 4; s++) {
-                  final c = donationStatusColors(context, s);
                   expect(
                     contrast(c.dot, scheme.surface),
                     greaterThanOrEqualTo(3.0),
                     reason: 'status $s dot on card',
                   );
                   expect(
-                    contrast(c.dot, c.cell),
+                    contrast(c.dot, theme.scaffoldBackgroundColor),
                     greaterThanOrEqualTo(3.0),
-                    reason: 'status $s dot on cell tint',
+                    reason: 'status $s dot on page',
                   );
                 }
                 return const SizedBox.shrink();

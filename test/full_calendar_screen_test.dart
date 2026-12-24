@@ -227,10 +227,10 @@ void main() {
 
         // Assert past fill if current month has a past day
         if (pastDay != null) {
-          final expectedPastFill = brightness == Brightness.dark
-              ? scheme.surfaceContainerHighest
-              : scheme.onSurface;
-          expect(circleDecorationFor(pastDay).color, expectedPastFill);
+          expect(
+            circleDecorationFor(pastDay).color,
+            scheme.surfaceContainerHighest,
+          );
         }
 
         // Assert future outline and selected outer ring

@@ -1182,8 +1182,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                   children: [
                                     Text(
                                       burmeseMonthYear(month),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.titleMedium
                                           ?.copyWith(
                                             fontWeight: FontWeight.bold,
@@ -1191,8 +1189,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                                     ),
                                     Text(
                                       myanmarMonthHeader(month),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
                                       style: theme.textTheme.bodySmall
                                           ?.copyWith(
                                             color: scheme.onSurfaceVariant,
@@ -1261,8 +1257,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final width = constraints.maxWidth / 7;
-                    final cellHeight =
-                        MediaQuery.textScalerOf(context).scale(26) + 40;
+                    final cellHeight = calendarDayCellHeight(context);
                     const weekdays = [
                       'Sun',
                       'Mon',
@@ -1331,6 +1326,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ),
               const Divider(height: 20),
+              CalendarStatusLegend(statuses: widget.statuses),
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 12,
                 runSpacing: 8,
@@ -1385,14 +1382,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
       if (n > 0) statusCounts[s] = n;
     }
     final hasCountOnly = count > 0 && dayDonations.isEmpty;
-    final today = DateTime.now();
+    final date = DateTime(month.year, month.month, day);
+    final today = myanmarToday();
     final isToday =
-        month.year == today.year &&
-        month.month == today.month &&
-        day == today.day;
+        date.year == today.year &&
+        date.month == today.month &&
+        date.day == today.day;
+    final isPast = date.isBefore(DateTime(today.year, today.month, today.day));
     final selected = selectedDay == day;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
     void onTapDay() {
       if (wide) {
         setState(() => selectedDay = selected ? null : day);
@@ -1401,121 +1398,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
       }
     }
 
-    final urgentStatus = statusCounts.keys.firstOrNull;
-    final urgentColors = urgentStatus != null
-        ? donationStatusColors(context, urgentStatus)
-        : null;
-    final cellBg = selected
-        ? scheme.primary
-        : urgentColors != null
-        ? urgentColors.cell
-        : hasCountOnly
-        ? scheme.surfaceContainerHighest
-        : Colors.transparent;
-    final cellBorder = isToday && !selected
-        ? BorderSide(color: scheme.primary, width: 1.5)
-        : urgentColors != null && !selected
-        ? BorderSide(color: urgentColors.border)
-        : const BorderSide(color: Colors.transparent);
-
-    final mm = myanmarDateFromGregorian(DateTime(month.year, month.month, day));
-    final statusSummary = statusCounts.isNotEmpty
-        ? statusCounts.entries
-              .map(
-                (e) =>
-                    '${donationStatusLabel(e.key, widget.statuses)} ${burmeseNumber(e.value)} ခု',
-              )
-              .join('၊ ')
-        : '${burmeseNumber(count)} လှူဒါန်းမှု';
-    return Semantics(
-      button: true,
-      selected: selected,
-      label:
-          '${burmeseDayMonth(DateTime(month.year, month.month, day))} (${mm.fullLabel}) · $statusSummary',
-      excludeSemantics: true,
-      onTap: hideData ? null : onTapDay,
-      child: Padding(
-        padding: const EdgeInsets.all(2.5),
-        child: Material(
-          color: cellBg,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: cellBorder,
-          ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: hideData ? null : onTapDay,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    toBurmeseDigits('$day'),
-                    maxLines: 1,
-                    style: TextStyle(
-                      color: selected ? scheme.onPrimary : scheme.onSurface,
-                      fontWeight: selected || isToday
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    mm.shortLabel,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: mm.isSabbath
-                          ? FontWeight.bold
-                          : FontWeight.normal,
-                      color: selected
-                          ? scheme.onPrimary
-                          : (mm.isSabbath
-                                ? scheme.primary
-                                : scheme.onSurfaceVariant),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                if (statusCounts.isNotEmpty)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (final s in statusCounts.keys)
-                        Container(
-                          width: 5,
-                          height: 5,
-                          margin: const EdgeInsets.symmetric(horizontal: 1),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: selected
-                                ? scheme.onPrimary
-                                : donationStatusColors(context, s).dot,
-                          ),
-                        ),
-                    ],
-                  )
-                else if (hasCountOnly)
-                  Container(
-                    width: 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: selected
-                          ? scheme.onPrimary
-                          : scheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  const SizedBox(height: 5),
-              ],
-            ),
-          ),
-        ),
+    return Padding(
+      padding: const EdgeInsets.all(2),
+      child: CalendarDayCell(
+        day: day,
+        date: date,
+        isToday: isToday,
+        isPast: isPast,
+        isSelected: selected,
+        count: count,
+        statusCounts: statusCounts,
+        hasCountOnly: hasCountOnly,
+        statuses: widget.statuses,
+        onTap: hideData ? null : onTapDay,
       ),
     );
   }

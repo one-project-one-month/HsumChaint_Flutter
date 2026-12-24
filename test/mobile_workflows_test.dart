@@ -1964,8 +1964,16 @@ void main() {
         expect(tester.takeException(), isNull);
 
         if (scale == 1.0) {
-          // Bottom link replaces the status legend on the calendar card
+          // Bottom link and legend with four status names
           expect(find.text('ပြက္ခဒိန်အပြည့်ကြည့်ရန် ›'), findsOneWidget);
+          for (final label in const [
+            'လျှောက်ထားဆဲ',
+            'လက်ခံပြီး',
+            'အချိန်သတ်မှတ်ပြီး',
+            'ကပ်လှူပြီးစီး',
+          ]) {
+            expect(find.text(label), findsWidgets);
+          }
 
           // Day 6 semantics label includes both scheduled and completed counts
           final day6Node = find.bySemanticsLabel(
@@ -1973,40 +1981,32 @@ void main() {
           );
           expect(day6Node, findsOneWidget);
 
-          // Day 6 cell has scheduled tint (#EFF6FF) and 2 dots (scheduled #2563EB, completed #166534)
-          final day6Material = tester.widget<Material>(
-            find
-                .descendant(of: day6Node, matching: find.byType(Material))
-                .first,
-          );
-          expect(day6Material.color, const Color(0xFFEFF6FF));
-
-          final day6Dots = tester
+          Iterable<Container> dotsIn(Finder cell) => tester
               .widgetList<Container>(
-                find.descendant(of: day6Node, matching: find.byType(Container)),
+                find.descendant(of: cell, matching: find.byType(Container)),
               )
               .where((c) {
                 final d = c.decoration;
-                return d is BoxDecoration && d.shape == BoxShape.circle;
-              })
-              .toList();
+                return d is BoxDecoration &&
+                    d.shape == BoxShape.circle &&
+                    c.constraints ==
+                        BoxConstraints.tightFor(width: 5, height: 5);
+              });
+
+          // Day 6 has 2 dots (scheduled #2563EB, completed #166534)
+          final day6Dots = dotsIn(day6Node).toList();
           expect(day6Dots, hasLength(2));
+          expect(
+            day6Dots.map((c) => (c.decoration as BoxDecoration).color),
+            containsAll(const [Color(0xFF2563EB), Color(0xFF166534)]),
+          );
 
           // Day 7 (rejected only) shows no dot
           final day7Node = find.bySemanticsLabel(
             RegExp(r'၇ .* · ၁ လှူဒါန်းမှု'),
           );
           expect(day7Node, findsOneWidget);
-          final day7Dots = tester
-              .widgetList<Container>(
-                find.descendant(of: day7Node, matching: find.byType(Container)),
-              )
-              .where((c) {
-                final d = c.decoration;
-                return d is BoxDecoration && d.shape == BoxShape.circle;
-              })
-              .toList();
-          expect(day7Dots, isEmpty);
+          expect(dotsIn(day7Node), isEmpty);
         }
       }
     },
