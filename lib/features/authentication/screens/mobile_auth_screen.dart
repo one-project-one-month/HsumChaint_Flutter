@@ -388,14 +388,16 @@ class _MobileAuthScreenState extends State<MobileAuthScreen>
                                             color: scheme.onPrimaryContainer,
                                           ),
                                           const SizedBox(width: 8),
-                                          Text(
-                                            'ကျောင်းတိုက်အချက်အလက်',
-                                            style: theme.textTheme.labelLarge
-                                                ?.copyWith(
-                                                  color:
-                                                      scheme.onPrimaryContainer,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
+                                          Expanded(
+                                            child: Text(
+                                              'ကျောင်းတိုက်အချက်အလက်',
+                                              style: theme.textTheme.labelLarge
+                                                  ?.copyWith(
+                                                    color: scheme
+                                                        .onPrimaryContainer,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
                                           ),
                                         ],
                                       ),
