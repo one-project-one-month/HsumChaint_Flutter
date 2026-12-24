@@ -132,6 +132,10 @@ String burmeseTime(int hour, int minute) {
 String timeOfDayLabel(TimeOfDay? time) =>
     time == null ? 'မသတ်မှတ်ရသေးပါ' : burmeseTime(time.hour, time.minute);
 
+/// Formats a stored clock time (hour and minute as stored, no zone shift).
+String clockTimeLabel(DateTime? value) =>
+    value == null ? 'မသတ်မှတ်ရသေးပါ' : burmeseTime(value.hour, value.minute);
+
 String dateLabel(DateTime? date) {
   if (date == null) return 'အချိန် မသတ်မှတ်ရသေးပါ';
   final local = utcToMyanmar(date);

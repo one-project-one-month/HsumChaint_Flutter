@@ -232,6 +232,11 @@ class AppTheme {
         dialBackgroundColor: base.colorScheme.surfaceContainerHighest,
         hourMinuteColor: base.colorScheme.surfaceContainerHighest,
         hourMinuteTextColor: base.colorScheme.onSurface,
+        // The default 57px cuts Burmese digit tails in the fixed-height box.
+        hourMinuteTextStyle: const TextStyle(
+          fontFamily: 'Padauk',
+          fontSize: 44,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       popupMenuTheme: PopupMenuThemeData(
