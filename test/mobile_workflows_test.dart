@@ -1120,6 +1120,9 @@ void main() {
     'calendar hides old dots and dims summary during arrow, month sheet, chip change, and error retry',
     (tester) async {
       // Arrange
+      tester.view.physicalSize = const Size(375, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final now = DateTime.now();
       final pendingCompleters = <Completer<ResponseBody>>[];
 
@@ -1480,6 +1483,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert
+      await tester.scrollUntilVisible(
+        find.text('ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ'), findsOneWidget);
       expect(find.text('၁ ခု'), findsOneWidget);
       expect(find.textContaining('၉၅,၀၀၀'), findsNothing);
@@ -1526,6 +1534,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('၀ ခု'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('၀ ခု'), findsWidgets);
     },
   );

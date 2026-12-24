@@ -104,6 +104,8 @@ void main() {
       expect(find.byType(FullCalendarScreen), findsNothing);
 
       // Act & Assert: tapping empty card space (e.g. weekday header "Sun") opens FullCalendarScreen
+      await tester.ensureVisible(find.text('Sun'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Sun'));
       await tester.pumpAndSettle();
       expect(find.byType(FullCalendarScreen), findsOneWidget);
@@ -113,6 +115,8 @@ void main() {
       expect(find.byType(FullCalendarScreen), findsNothing);
 
       // Act & Assert: tapping next-month arrow stays on CalendarScreen
+      await tester.ensureVisible(find.byTooltip('နောက်လ'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('နောက်လ'));
       await tester.pumpAndSettle();
       expect(find.byType(FullCalendarScreen), findsNothing);
@@ -121,6 +125,8 @@ void main() {
       final nextMonth = DateTime(DateTime.now().year, DateTime.now().month + 1);
       final monthLabel =
           '${burmeseMonths[nextMonth.month - 1]} ${toBurmeseDigits('${nextMonth.year}')}';
+      await tester.ensureVisible(find.text(monthLabel));
+      await tester.pumpAndSettle();
       await tester.tap(find.text(monthLabel));
       await tester.pumpAndSettle();
       expect(find.text('လနှင့် နှစ် ရွေးချယ်ရန်'), findsOneWidget);

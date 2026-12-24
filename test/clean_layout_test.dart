@@ -144,6 +144,13 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('ကျောင်းတိုက်များ'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('ကျောင်းတိုက်များ'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('ကျောင်းတိုက်များ'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('အားလုံး'));
@@ -158,6 +165,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(calendarCalls(), hasLength(2));
       expect(calendarCalls().last.queryParameters['status'], 3);
+      await tester.scrollUntilVisible(
+        find.text('စစ်ထုတ်ထားသည်'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('စစ်ထုတ်ထားသည်'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('စစ်ထုတ်ထားသည်'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('စစ်ထုတ်မှုများ ရှင်းရန်'));

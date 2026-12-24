@@ -582,6 +582,19 @@ class _CalendarScreenState extends State<CalendarScreen> {
             ),
           ),
         );
+        final pendingRow = widget.user.isMonk ? _pendingRow(summary) : null;
+        final hero = ExcludeSemantics(
+          excluding: hideData,
+          child: IgnorePointer(
+            ignoring: hideData,
+            child: AnimatedOpacity(
+              opacity: hideData ? 0.45 : 1.0,
+              duration: const Duration(milliseconds: 180),
+              child: _heroSummaryCard(summary),
+            ),
+          ),
+        );
+        final filtersRow = _activeFilterChips();
         return RefreshIndicator(
           onRefresh: () async {
             _reload();
@@ -661,31 +674,44 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ),
               ],
               const SizedBox(height: 14),
-              ExcludeSemantics(
-                excluding: hideData,
-                child: IgnorePointer(
-                  ignoring: hideData,
-                  child: AnimatedOpacity(
-                    opacity: hideData ? 0.45 : 1.0,
-                    duration: const Duration(milliseconds: 180),
-                    child: _heroSummaryCard(summary),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _upcomingCard(),
-              const SizedBox(height: 14),
+              if (pendingRow != null) ...[
+                pendingRow,
+                const SizedBox(height: 12),
+              ],
+              if (filtersRow != null) ...[
+                filtersRow,
+                const SizedBox(height: 10),
+              ],
               if (wide)
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Expanded(flex: 6, child: calendar),
                     const SizedBox(width: 28),
-                    Expanded(flex: 5, child: agenda),
+                    Expanded(
+                      flex: 5,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          hero,
+                          const SizedBox(height: 12),
+                          _upcomingCard(),
+                          const SizedBox(height: 14),
+                          agenda,
+                        ],
+                      ),
+                    ),
                   ],
                 )
-              else
+              else ...[
                 calendar,
+                const SizedBox(height: 14),
+                hero,
+                const SizedBox(height: 12),
+                _upcomingCard(),
+                const SizedBox(height: 14),
+                agenda,
+              ],
               const SizedBox(height: 24),
             ],
           ),
@@ -720,20 +746,92 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  Widget? _pendingRow(CalendarSummary summary) {
+    final theme = Theme.of(context);
+    final pendingCount = summary.days
+        .expand((d) => d['donations'] as List? ?? [])
+        .where((d) => d['status'] == DonationStatus.pendingReview)
+        .length;
+    if (pendingCount == 0) return null;
+    final pendingColors = donationStatusColors(
+      context,
+      DonationStatus.pendingReview,
+    );
+    return Material(
+      color: pendingColors.cell,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: pendingColors.border),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => _openPendingScreen(summary),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 10,
+                  height: 10,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: pendingColors.dot,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    '${donationStatusLabel(DonationStatus.pendingReview, widget.statuses)} (${burmeseNumber(pendingCount)})',
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                      color: pendingColors.text,
+                    ),
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 20, color: pendingColors.text),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget? _activeFilterChips() {
+    final selectedMonastery = monasteryId == null
+        ? null
+        : widget.mine.where((m) => m.id == monasteryId).firstOrNull;
+    final chips = <Widget>[
+      if (selectedMonastery != null)
+        RemovableFilterChip(
+          label: selectedMonastery.name,
+          onDeleted: () => setState(() {
+            monasteryId = null;
+            selectedDay = null;
+            _fetch();
+          }),
+        ),
+      if (status case final activeStatus?)
+        RemovableFilterChip(
+          label: donationStatusLabel(activeStatus, widget.statuses),
+          onDeleted: () => setState(() {
+            status = null;
+            _fetch();
+          }),
+        ),
+    ];
+    if (chips.isEmpty) return null;
+    return Wrap(spacing: 8, runSpacing: 8, children: chips);
+  }
+
   Widget _heroSummaryCard(CalendarSummary summary) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final selectedMonastery = monasteryId == null
         ? null
         : widget.mine.where((m) => m.id == monasteryId).firstOrNull;
-    final pendingCount = summary.days
-        .expand((d) => d['donations'] as List? ?? [])
-        .where((d) => d['status'] == DonationStatus.pendingReview)
-        .length;
-    final pendingColors = donationStatusColors(
-      context,
-      DonationStatus.pendingReview,
-    );
     final completedColors = donationStatusColors(
       context,
       DonationStatus.completed,
@@ -812,56 +910,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
           const SizedBox(height: 8),
           Divider(height: 1, color: scheme.outlineVariant),
           const SizedBox(height: 8),
-          if (widget.user.isMonk) ...[
-            Material(
-              color: pendingColors.cell,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: pendingColors.border),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: () => _openPendingScreen(summary),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 48),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 10,
-                    ),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 10,
-                          height: 10,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: pendingColors.dot,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'စောင့်ဆိုင်းဆဲ (${burmeseNumber(pendingCount)})',
-                            style: theme.textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: pendingColors.text,
-                            ),
-                          ),
-                        ),
-                        Icon(
-                          Icons.chevron_right,
-                          size: 20,
-                          color: pendingColors.text,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 6),
-          ],
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -886,14 +934,6 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       : 'ကျောင်းတိုက်များ',
                 ),
               ),
-              if (status case final activeStatus?)
-                RemovableFilterChip(
-                  label: donationStatusLabel(activeStatus, widget.statuses),
-                  onDeleted: () => setState(() {
-                    status = null;
-                    _fetch();
-                  }),
-                ),
             ],
           ),
           const SizedBox(height: 4),
