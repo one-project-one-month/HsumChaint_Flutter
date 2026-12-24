@@ -79,16 +79,36 @@ String toBurmeseDigits(String input) {
 String burmeseNumber(num value) =>
     toBurmeseDigits(NumberFormat.decimalPattern().format(value));
 
-/// Formats a month and year in full Burmese (e.g. `ဒီဇင်ဘာ ၂၀၂၆`).
-String burmeseMonthYear(DateTime date) {
-  final local = date.toLocal();
-  return '${burmeseMonths[local.month - 1]} ${toBurmeseDigits('${local.year}')}';
-}
+/// Formats a plain calendar date as month and year in full Burmese (e.g. `ဒီဇင်ဘာ ၂၀၂၆`).
+String burmeseMonthYear(DateTime date) =>
+    '${burmeseMonths[date.month - 1]} ${toBurmeseDigits('${date.year}')}';
 
-/// Formats day and month in full Burmese (e.g. `၁၂ ဒီဇင်ဘာ`).
-String burmeseDayMonth(DateTime date) {
-  final local = date.toLocal();
-  return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]}';
+/// Formats a plain calendar date as day and month in full Burmese (e.g. `၁၂ ဒီဇင်ဘာ`).
+String burmeseDayMonth(DateTime date) =>
+    '${toBurmeseDigits('${date.day}')} ${burmeseMonths[date.month - 1]}';
+
+/// Myanmar standard time offset from UTC.
+const myanmarTimeOffset = Duration(hours: 6, minutes: 30);
+
+/// Converts a UTC instant to Myanmar wall-clock time (UTC+06:30).
+/// Use the returned fields for display and date comparisons only.
+DateTime utcToMyanmar(DateTime instant) =>
+    (instant.isUtc ? instant : instant.toUtc()).add(myanmarTimeOffset);
+
+/// Converts a Myanmar wall-clock date and time into its UTC instant.
+DateTime myanmarToUtc(DateTime wallClock) => DateTime.utc(
+  wallClock.year,
+  wallClock.month,
+  wallClock.day,
+  wallClock.hour,
+  wallClock.minute,
+  wallClock.second,
+).subtract(myanmarTimeOffset);
+
+/// Today's calendar date in Myanmar time, with no time-of-day component.
+DateTime myanmarToday() {
+  final now = utcToMyanmar(DateTime.now());
+  return DateTime(now.year, now.month, now.day);
 }
 
 /// Respectful reminder that Burmese Buddhist monks do not consume food after noon.
@@ -114,7 +134,7 @@ String timeOfDayLabel(TimeOfDay? time) =>
 
 String dateLabel(DateTime? date) {
   if (date == null) return 'အချိန် မသတ်မှတ်ရသေးပါ';
-  final local = date.toLocal();
+  final local = utcToMyanmar(date);
   return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]} '
       '${toBurmeseDigits('${local.year}')} • ${burmeseTime(local.hour, local.minute)}';
 }
@@ -462,7 +482,9 @@ Future<DateTime?> pickDateTime(
   DateTime? initial,
   bool beforeNoonOnly = false,
 }) async {
-  final current = (initial ?? DateTime.now()).toLocal();
+  final current = initial == null
+      ? utcToMyanmar(DateTime.now())
+      : utcToMyanmar(initial);
   final date = await showDatePicker(
     context: context,
     initialDate: current,
@@ -486,7 +508,9 @@ Future<DateTime?> pickDateTime(
     ).showSnackBar(const SnackBar(content: Text(foodBeforeNoonMessage)));
     return null;
   }
-  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  return myanmarToUtc(
+    DateTime(date.year, date.month, date.day, time.hour, time.minute),
+  );
 }
 
 typedef DonationStatusColors = ({

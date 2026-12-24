@@ -142,7 +142,7 @@ Future<DateTime?> pickCalendarMonth(BuildContext context, DateTime month) {
                       ),
                     ),
                     onPressed: () {
-                      final now = DateTime.now();
+                      final now = myanmarToday();
                       Navigator.pop(
                         sheetContext,
                         DateTime(now.year, now.month),
@@ -195,7 +195,7 @@ class CalendarScreen extends StatefulWidget {
 }
 
 class _CalendarScreenState extends State<CalendarScreen> {
-  DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+  DateTime month = DateTime(myanmarToday().year, myanmarToday().month);
   int? monasteryId, status, selectedDay;
   bool _stale = false;
   late Future<CalendarSummary> _future;
@@ -263,7 +263,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   void _today(CalendarSummary summary, bool wide) {
-    final now = DateTime.now();
+    final now = myanmarToday();
     final changedMonth = month.year != now.year || month.month != now.month;
     setState(() {
       month = DateTime(now.year, now.month);
@@ -361,7 +361,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Future<void> _openFullCalendar(CalendarSummary summary, {int? day}) async {
-    final now = DateTime.now();
+    final now = myanmarToday();
     final initialDay =
         day ??
         (month.year == now.year && month.month == now.month ? now.day : 1);

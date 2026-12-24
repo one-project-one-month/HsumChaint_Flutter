@@ -541,19 +541,57 @@ void main() {
     },
   );
 
-  test('recurring times preserve selected local day against UTC base date', () {
-    const time = TimeOfDay(hour: 6, minute: 15);
-    final date = DateTime(2026, 10, 23);
-    final span = recurringTimeSpan(time, date);
-    final negative = span.startsWith('-');
-    final parts = span.replaceFirst('-', '').split(':').map(int.parse).toList();
-    final offset =
-        Duration(hours: parts[0], minutes: parts[1]) * (negative ? -1 : 1);
-    final result = DateTime.utc(2026, 10, 23).add(offset).toLocal();
-    expect(result.day, 23);
-    expect(result.hour, 6);
-    expect(result.minute, 15);
+  test('recurring clock time keeps the selected Myanmar wall-clock time', () {
+    // Arrange
+    const time = TimeOfDay(hour: 6, minute: 0);
+
+    // Act
+    final value = recurringClockTime(time);
+
+    // Assert
+    expect(value, '06:00:00');
   });
+
+  test(
+    'Myanmar time helpers round-trip UTC instants and label the Myanmar date',
+    () {
+      // Arrange
+      final utc = DateTime.utc(2026, 12, 23, 22, 30);
+
+      // Act
+      final myanmar = utcToMyanmar(utc);
+      final roundTrip = myanmarToUtc(myanmar);
+      final label = dateLabel(utc);
+
+      // Assert
+      expect(
+        (
+          myanmar.year,
+          myanmar.month,
+          myanmar.day,
+          myanmar.hour,
+          myanmar.minute,
+        ),
+        (2026, 12, 24, 5, 0),
+      );
+      expect(roundTrip, utc);
+      expect(label, '၂၄ ဒီဇင်ဘာ ၂၀၂၆ • နံနက် ၅:၀၀');
+    },
+  );
+
+  test(
+    'Myanmar date labels format plain calendar dates without shifting days',
+    () {
+      // Arrange
+      final first = DateTime(2026, 1, 1);
+      final last = DateTime(2026, 1, 31);
+
+      // Act & Assert
+      expect(burmeseMonthYear(first), 'ဇန်နဝါရီ ၂၀၂၆');
+      expect(burmeseDayMonth(first), '၁ ဇန်နဝါရီ');
+      expect(burmeseDayMonth(last), '၃၁ ဇန်နဝါရီ');
+    },
+  );
 
   testWidgets(
     'Burmese auth renders at narrow mobile width and offers role selection',

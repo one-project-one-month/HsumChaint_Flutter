@@ -55,7 +55,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
   }
 
   int _defaultDayFor(DateTime m) {
-    final now = DateTime.now();
+    final now = myanmarToday();
     if (m.year == now.year && m.month == now.month) return now.day;
     return 1;
   }
@@ -91,7 +91,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
   }
 
   void _goToday() {
-    final now = DateTime.now();
+    final now = myanmarToday();
     final changedMonth = _month.year != now.year || _month.month != now.month;
     setState(() {
       _month = DateTime(now.year, now.month);
@@ -708,7 +708,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     final typeTitle = d.type == 5 && d.customType.isNotEmpty
         ? d.customType
         : d.typeLabel;
-    final pickup = d.pickup?.toLocal();
+    final pickup = d.pickup == null ? null : utcToMyanmar(d.pickup!);
     final schedule = pickup != null
         ? burmeseTime(pickup.hour, pickup.minute)
         : d.dropoff != null
