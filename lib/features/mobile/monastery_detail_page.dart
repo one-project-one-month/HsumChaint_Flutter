@@ -144,6 +144,37 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
             onPressed: busy ? null : () => Navigator.pop(context, changed),
             icon: const Icon(Icons.arrow_back),
           ),
+          actions: [
+            if (monastery.hasSpacePermission('Space.Delete'))
+              PopupMenuButton<String>(
+                enabled: !busy,
+                tooltip: 'နောက်ထပ် လုပ်ဆောင်ချက်များ',
+                onSelected: (action) {
+                  if (action == 'delete') _delete();
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'delete',
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.delete_outline,
+                          size: 18,
+                          color: scheme.error,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'ကျောင်းတိုက်ဖျက်ရန်',
+                            style: TextStyle(color: scheme.error),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
         body: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -185,8 +216,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                       ),
                     ),
                   if (monastery.hasSpacePermission('Space.Update') ||
-                      monastery.hasSpacePermission('Space.InviteMember') ||
-                      monastery.hasSpacePermission('Space.Delete')) ...[
+                      monastery.hasSpacePermission('Space.InviteMember')) ...[
                     const SizedBox(height: 16),
                     Wrap(
                       spacing: 10,
@@ -207,15 +237,6 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                               size: 18,
                             ),
                             label: const Text('အဖွဲ့ဝင်ဖိတ်ရန်'),
-                          ),
-                        if (monastery.hasSpacePermission('Space.Delete'))
-                          TextButton.icon(
-                            onPressed: busy ? null : _delete,
-                            style: TextButton.styleFrom(
-                              foregroundColor: scheme.error,
-                            ),
-                            icon: const Icon(Icons.delete_outline, size: 18),
-                            label: const Text('ကျောင်းတိုက်ဖျက်ရန်'),
                           ),
                       ],
                     ),

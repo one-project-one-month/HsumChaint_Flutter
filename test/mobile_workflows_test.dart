@@ -1330,10 +1330,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Act: open delete dialog
-      final deleteBtn = find.text('ကျောင်းတိုက်ဖျက်ရန်');
-      await tester.ensureVisible(deleteBtn);
-      await tester.tap(deleteBtn);
+      // Act: open delete dialog from the overflow menu
+      await tester.tap(find.byTooltip('နောက်ထပ် လုပ်ဆောင်ချက်များ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ကျောင်းတိုက်ဖျက်ရန်'));
       await tester.pumpAndSettle();
 
       // Assert: dialog shows monastery name and red confirm button
