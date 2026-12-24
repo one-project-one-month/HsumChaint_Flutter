@@ -555,20 +555,14 @@ class NotchedBottomNavBar extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFFB45309), Color(0xFFEA580C)],
-                        ),
+                        color: scheme.primary,
                         boxShadow: [
                           BoxShadow(
-                            color:
-                                (dark
-                                        ? const Color(0xFFF59E0B)
-                                        : const Color(0xFF9A4A00))
-                                    .withValues(alpha: dark ? 0.36 : 0.38),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
+                            color: const Color(
+                              0xFF3B3028,
+                            ).withValues(alpha: dark ? 0.34 : 0.18),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
@@ -579,14 +573,14 @@ class NotchedBottomNavBar extends StatelessWidget {
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: onCreatePressed,
-                          child: const SizedBox(
+                          child: SizedBox(
                             width: fabSize,
                             height: fabSize,
                             child: Center(
                               child: Icon(
                                 Icons.add_rounded,
                                 size: 28,
-                                color: Colors.white,
+                                color: scheme.onPrimary,
                               ),
                             ),
                           ),

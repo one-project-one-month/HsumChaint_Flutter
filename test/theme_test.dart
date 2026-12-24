@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hsum_chaint/core/theme/app_theme.dart';
 import 'package:hsum_chaint/core/theme/theme_controller.dart';
 import 'package:hsum_chaint/features/authentication/widgets/auth_common.dart';
+import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/features/mobile/common.dart';
 import 'package:hsum_chaint/features/mobile/profile_screen.dart';
 import 'package:hsum_chaint/presentation/helpers/dialog_helper.dart';
@@ -372,6 +373,70 @@ void main() {
       expect(find.byType(AlertDialog), findsNothing);
       expect(find.text('home'), findsOneWidget);
       expect(confirmed, expected);
+    }
+  });
+
+  testWidgets('notched nav + button uses solid primary colour in both themes', (
+    tester,
+  ) async {
+    for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      // Arrange
+      final scheme = theme.colorScheme;
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(theme.brightness),
+          theme: theme,
+          home: Scaffold(
+            bottomNavigationBar: NotchedBottomNavBar(
+              selectedIndex: 0,
+              labels: const [
+                'ပြက္ခဒိန်',
+                'အလှူများ',
+                'ကျောင်းတိုက်',
+                'ပရိုဖိုင်',
+              ],
+              icons: const [
+                Icons.calendar_month_outlined,
+                Icons.volunteer_activism_outlined,
+                Icons.temple_buddhist_outlined,
+                Icons.person_outline,
+              ],
+              activeIcons: const [
+                Icons.calendar_month,
+                Icons.volunteer_activism,
+                Icons.temple_buddhist,
+                Icons.person,
+              ],
+              reduceMotion: true,
+              canCreate: true,
+              createLabel: 'အလှူအသစ်',
+              onTabSelected: (_) {},
+              onCreatePressed: () {},
+            ),
+          ),
+        ),
+      );
+
+      // Act
+      final addIcon = tester.widget<Icon>(find.byIcon(Icons.add_rounded));
+      final decoratedBox = tester.widget<DecoratedBox>(
+        find
+            .ancestor(
+              of: find.byIcon(Icons.add_rounded),
+              matching: find.byType(DecoratedBox),
+            )
+            .first,
+      );
+      final decoration = decoratedBox.decoration as BoxDecoration;
+
+      // Assert
+      expect(decoration.gradient, isNull);
+      expect(decoration.color, scheme.primary);
+      expect(addIcon.color, scheme.onPrimary);
+      expect(
+        contrast(scheme.primary, scheme.onPrimary),
+        greaterThanOrEqualTo(4.5),
+      );
     }
   });
 }
