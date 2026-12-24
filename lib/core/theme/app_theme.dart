@@ -64,6 +64,12 @@ class AppTheme {
           onPrimaryContainer: dark
               ? AppColors.primaryContainer
               : AppColors.onPrimaryContainer,
+          secondaryContainer: dark
+              ? const Color(0xFF51331A)
+              : AppColors.primaryContainer,
+          onSecondaryContainer: dark
+              ? AppColors.primaryContainer
+              : AppColors.onPrimaryContainer,
           secondary: dark ? const Color(0xFFF2C574) : AppColors.secondary,
           onSecondary: dark ? const Color(0xFF392300) : const Color(0xFF241500),
           error: dark ? AppColors.errorDark : AppColors.errorLight,
@@ -138,11 +144,7 @@ class AppTheme {
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(
-            color: dark
-                ? border.withValues(alpha: 0.75)
-                : scheme.outline.withValues(alpha: 0.22),
-          ),
+          borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),

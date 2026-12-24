@@ -60,8 +60,22 @@ void main() {
 
   test('input borders, auth hint and primary text meet contrast', () {
     for (final theme in [AppTheme.lightTheme, AppTheme.darkTheme]) {
+      // Arrange
       final scheme = theme.colorScheme;
-      expect(contrast(scheme.outline, scheme.surface), greaterThanOrEqualTo(3));
+      final enabledBorder =
+          theme.inputDecorationTheme.enabledBorder as OutlineInputBorder;
+      final borderColor = enabledBorder.borderSide.color;
+      final fillColor = theme.inputDecorationTheme.fillColor!;
+
+      // Assert: actual field border meets 3:1 against both card and field fill
+      expect(contrast(borderColor, scheme.surface), greaterThanOrEqualTo(3));
+      expect(contrast(borderColor, fillColor), greaterThanOrEqualTo(3));
+      expect(
+        contrast(scheme.secondaryContainer, scheme.onSecondaryContainer),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(scheme.secondaryContainer, scheme.primaryContainer);
+      expect(scheme.onSecondaryContainer, scheme.onPrimaryContainer);
       expect(
         contrast(scheme.primary, theme.scaffoldBackgroundColor),
         greaterThanOrEqualTo(4.5),
