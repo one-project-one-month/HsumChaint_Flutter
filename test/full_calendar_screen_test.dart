@@ -452,6 +452,13 @@ void main() {
       await tester.ensureVisible(find.text('လက်ခံမည်'));
       await tester.tap(find.text('လက်ခံမည်'));
       await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('လက်ခံမည်'),
+        ),
+      );
+      await tester.pumpAndSettle();
 
       // Assert: FullCalendarScreen refetched and returns true on pop
       expect(calendarFetches, 1);

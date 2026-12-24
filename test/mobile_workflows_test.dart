@@ -686,6 +686,16 @@ void main() {
 
     await tester.tap(find.text('လက်ခံမည်'));
     await tester.pumpAndSettle();
+    expect(find.text('ဤအလှူကို လက်ခံမည်လား။'), findsOneWidget);
+    expect(adapter.requests, isEmpty);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('လက်ခံမည်'),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     expect(adapter.requests.single.path, '/api/v1/donations/11/review');
     expect(adapter.requests.single.data['status'], 1);
