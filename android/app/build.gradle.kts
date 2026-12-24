@@ -39,6 +39,11 @@ android {
     }
 }
 
+// Without this file the app still builds and runs, but gets no phone pop-ups.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 flutter {
     source = "../.."
 }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import '../../../presentation/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../../mobile/donations_screen.dart';
 import '../../mobile/monasteries_screen.dart';
 import '../../mobile/notifications_screen.dart';
 import '../../mobile/profile_screen.dart';
+import '../../mobile/push_service.dart';
 import '../../mobile/common.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,6 +33,13 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Monastery> _loadedMine = const [];
   int _unread = 0;
   int _contentVersion = 0;
+  final PushService? _push = Get.isRegistered<PushService>()
+      ? Get.find<PushService>()
+      : null;
+  StreamSubscription<String?>? _pushMessages;
+  Worker? _pushTaps;
+  bool _notificationsOpen = false;
+  final _notificationsVersion = ValueNotifier(0);
   static const tabs = [
     'calendar',
     'donations',
@@ -48,6 +57,46 @@ class _HomeScreenState extends State<HomeScreen> {
     _mine = _fetchMine();
     _loadStatuses();
     _loadUnread();
+    final push = _push;
+    if (push != null) {
+      _pushMessages = push.messages.listen(_showPushMessage);
+      _pushTaps = ever(push.openRequested, (_) => _openTappedPush());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openTappedPush());
+    }
+  }
+
+  @override
+  void dispose() {
+    _pushMessages?.cancel();
+    _pushTaps?.dispose();
+    _notificationsVersion.dispose();
+    super.dispose();
+  }
+
+  void _showPushMessage(String? text) {
+    if (!mounted) return;
+    _loadUnread();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          toBurmeseDigits(text ?? 'အသိပေးချက်အသစ် ရောက်ရှိပါသည်။'),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
+  void _openTappedPush() {
+    final push = _push;
+    if (!mounted || push == null || !push.openRequested.value) return;
+    push.openRequested.value = false;
+    _loadUnread();
+    if (_notificationsOpen) {
+      _notificationsVersion.value++;
+    } else {
+      _openNotifications();
+    }
   }
 
   Future<List<Monastery>> _fetchMine() async {
@@ -100,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openNotifications() async {
     final user = auth.currentUser.value;
     if (user == null) return;
+    _notificationsOpen = true;
     final target = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         builder: (context) => Scaffold(
@@ -118,11 +168,15 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 840),
-                child: NotificationsScreen(
-                  repo: repo,
-                  userId: int.parse(user.id),
-                  onChanged: _loadUnread,
-                  onNavigate: (path) => Navigator.of(context).pop(path),
+                child: ValueListenableBuilder(
+                  valueListenable: _notificationsVersion,
+                  builder: (context, version, _) => NotificationsScreen(
+                    key: ValueKey(version),
+                    repo: repo,
+                    userId: int.parse(user.id),
+                    onChanged: _loadUnread,
+                    onNavigate: (path) => Navigator.of(context).pop(path),
+                  ),
                 ),
               ),
             ),
@@ -130,6 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    _notificationsOpen = false;
     if (!mounted) return;
     _loadUnread();
     if (target != null) context.go(target);
