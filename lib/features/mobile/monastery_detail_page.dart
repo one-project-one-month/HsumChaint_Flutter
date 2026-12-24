@@ -369,7 +369,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
                                         ),
                                       ),
                                       child: Text(
-                                        roleLabel,
+                                        roleDisplayName(roleLabel),
                                         style: theme.textTheme.labelSmall
                                             ?.copyWith(
                                               color: isOwner
@@ -575,7 +575,7 @@ class _MonasteryDetailsState extends State<MonasteryDetails> {
             ))
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(r.name),
+                title: Text(roleDisplayName(r.name)),
                 trailing: member['spaceRoleId'] == r.id
                     ? Icon(
                         Icons.check,
@@ -737,7 +737,10 @@ class _InviteSheetState extends State<_InviteSheet> {
           decoration: const InputDecoration(labelText: 'တာဝန်အဆင့်'),
           items: [
             for (final r in assignableRoles)
-              DropdownMenuItem(value: r.id, child: Text(r.name)),
+              DropdownMenuItem(
+                value: r.id,
+                child: Text(roleDisplayName(r.name)),
+              ),
           ],
           validator: (v) => v == null ? 'ကျေးဇူးပြု၍ ဖြည့်စွက်ပေးပါ။' : null,
           onChanged: (v) => setState(() => role = v),

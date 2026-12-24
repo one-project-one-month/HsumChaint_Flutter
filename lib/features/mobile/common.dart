@@ -144,6 +144,20 @@ String dateLabel(DateTime? date) {
       '${toBurmeseDigits('${local.year}')} • ${burmeseTime(local.hour, local.minute)}';
 }
 
+/// Built-in space role display names. Custom roles keep their original name.
+const burmeseRoleNames = {
+  'owner': 'ကျောင်းထိုင်',
+  'admin': 'စီမံခန့်ခွဲသူ',
+  'editor': 'အယ်ဒီတာ',
+  'viewer': 'ကြည့်ရှုသူ',
+};
+
+String roleDisplayName(String? roleName) {
+  final name = roleName?.trim() ?? '';
+  if (name.isEmpty) return '';
+  return burmeseRoleNames[name.toLowerCase()] ?? name;
+}
+
 /// Reusable Shimmer Skeleton Card matching the Card theme shape
 class ShimmerSkeletonCard extends StatelessWidget {
   const ShimmerSkeletonCard({super.key});
