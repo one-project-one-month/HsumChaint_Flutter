@@ -471,6 +471,29 @@ class NotchedBottomNavBar extends StatelessWidget {
     required this.onCreatePressed,
   });
 
+  /// Two tabs sized by their labels, so a long name keeps its full text size.
+  Widget _tabPair(int first, double height) => Table(
+    defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+    children: [
+      TableRow(
+        children: [
+          for (var i = first; i < first + 2; i++)
+            SizedBox(
+              height: height,
+              child: NotchedBottomNavItem(
+                label: labels[i],
+                icon: icons[i],
+                activeIcon: activeIcons[i],
+                selected: selectedIndex == i,
+                reduceMotion: reduceMotion,
+                onTap: () => onTabSelected(i),
+              ),
+            ),
+        ],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -508,29 +531,9 @@ class NotchedBottomNavBar extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (var i = 0; i < 2; i++)
-                      Expanded(
-                        child: NotchedBottomNavItem(
-                          label: labels[i],
-                          icon: icons[i],
-                          activeIcon: activeIcons[i],
-                          selected: selectedIndex == i,
-                          reduceMotion: reduceMotion,
-                          onTap: () => onTabSelected(i),
-                        ),
-                      ),
+                    Expanded(child: _tabPair(0, pillHeight)),
                     if (canCreate) const SizedBox(width: 74),
-                    for (var i = 2; i < 4; i++)
-                      Expanded(
-                        child: NotchedBottomNavItem(
-                          label: labels[i],
-                          icon: icons[i],
-                          activeIcon: activeIcons[i],
-                          selected: selectedIndex == i,
-                          reduceMotion: reduceMotion,
-                          onTap: () => onTabSelected(i),
-                        ),
-                      ),
+                    Expanded(child: _tabPair(2, pillHeight)),
                   ],
                 ),
               ),
@@ -635,7 +638,7 @@ class NotchedBottomNavItem extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -655,20 +658,22 @@ class NotchedBottomNavItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: AnimatedDefaultTextStyle(
-                  duration: animDuration,
-                  curve: curve,
-                  style: (theme.textTheme.labelSmall ?? const TextStyle())
-                      .copyWith(
-                        fontSize: 11,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: color,
-                      ),
-                  child: Text(label, maxLines: 1),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AnimatedDefaultTextStyle(
+                    duration: animDuration,
+                    curve: curve,
+                    style: (theme.textTheme.labelSmall ?? const TextStyle())
+                        .copyWith(
+                          fontSize: 12,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: color,
+                        ),
+                    child: Text(label, maxLines: 1),
+                  ),
                 ),
               ),
               const SizedBox(height: 2),
