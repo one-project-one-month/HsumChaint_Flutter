@@ -130,6 +130,14 @@ void main() {
               repo: MobileRepository(fixtures.service(adapter)),
               user: UserModel.fromJson(fixtures.session),
               mine: const [],
+              statuses: [
+                for (var i = 0; i < donationStatuses.length; i++)
+                  DonationStatusItem(
+                    id: i,
+                    name: '$i',
+                    label: donationStatuses[i],
+                  ),
+              ],
               onChanged: () {},
             ),
           ),
@@ -140,8 +148,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('အားလုံး'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('လှူဒါန်းမှုပြီးစီး').last);
-      await tester.tap(find.text('လှူဒါန်းမှုပြီးစီး').last);
+      await tester.ensureVisible(find.text('ကပ်လှူပြီးစီး').last);
+      await tester.tap(find.text('ကပ်လှူပြီးစီး').last);
       await tester.pumpAndSettle();
       Iterable<dynamic> calendarCalls() =>
           adapter.requests.where((r) => r.path.endsWith('/calendar'));

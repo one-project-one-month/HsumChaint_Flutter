@@ -42,6 +42,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _statuses = defaultAccountStatusItems(
+      isMonk: auth.currentUser.value?.isMonk ?? false,
+    );
     _mine = _fetchMine();
     _loadStatuses();
     _loadUnread();
@@ -55,7 +58,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadStatuses() async {
     final items = await repo.fetchStatuses();
-    if (mounted) setState(() => _statuses = items);
+    final labeled = applyAccountStatusLabels(
+      items,
+      isMonk: auth.currentUser.value?.isMonk ?? false,
+    );
+    if (mounted) setState(() => _statuses = labeled);
   }
 
   Future<void> _loadUnread() async {

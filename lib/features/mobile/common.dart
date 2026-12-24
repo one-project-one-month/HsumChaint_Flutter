@@ -880,29 +880,24 @@ Future<(int?, int?)?> showDonationFilters(
                   decoration: const InputDecoration(labelText: 'အခြေအနေ'),
                   items: [
                     const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
-                    if (statuses.isNotEmpty)
-                      for (final item in statuses.where(
-                        (s) =>
-                            includeCancelled ||
-                            s.id != DonationStatus.cancelled,
-                      ))
-                        DropdownMenuItem(
-                          value: item.id,
-                          child: Text(
-                            item.label,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )
-                    else
-                      for (var i = 0; i < donationStatuses.length; i++)
-                        if (includeCancelled || i != DonationStatus.cancelled)
-                          DropdownMenuItem(
-                            value: i,
-                            child: Text(
-                              donationStatuses[i],
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
+                    for (final item
+                        in (statuses.isNotEmpty
+                                ? statuses
+                                : defaultAccountStatusItems(
+                                    isMonk: !includeCancelled,
+                                  ))
+                            .where(
+                              (s) =>
+                                  includeCancelled ||
+                                  s.id != DonationStatus.cancelled,
+                            ))
+                      DropdownMenuItem(
+                        value: item.id,
+                        child: Text(
+                          item.label,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
                   ],
                   onChanged: (value) =>
                       update(() => draftStatus = value == -1 ? null : value),

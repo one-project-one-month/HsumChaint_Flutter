@@ -737,21 +737,14 @@ class _UpdateStatusSheetState extends State<_UpdateStatusSheet> {
         decoration: const InputDecoration(labelText: 'အခြေအနေ အသစ်'),
         initialValue: selectedStatus,
         items: [
-          if (widget.statuses.isNotEmpty)
-            for (final item in widget.statuses)
-              DropdownMenuItem(
-                value: item.id,
-                child: Text(item.label, overflow: TextOverflow.ellipsis),
-              )
-          else
-            for (var i = 0; i < donationStatuses.length; i++)
-              DropdownMenuItem(
-                value: i,
-                child: Text(
-                  donationStatuses[i],
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+          for (final item
+              in widget.statuses.isNotEmpty
+                  ? widget.statuses
+                  : defaultAccountStatusItems(isMonk: false))
+            DropdownMenuItem(
+              value: item.id,
+              child: Text(item.label, overflow: TextOverflow.ellipsis),
+            ),
         ],
         onChanged: (val) {
           if (val != null) setState(() => selectedStatus = val);

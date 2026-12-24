@@ -47,12 +47,36 @@ abstract final class DonationStatus {
 
 const donationStatuses = [
   'လျှောက်ထားဆဲ',
-  'လျှောက်ထားပြီး',
+  'လက်ခံပြီး',
   'အချိန်သတ်မှတ်ပြီး',
-  'လှူဒါန်းမှုပြီးစီး',
+  'ကပ်လှူပြီးစီး',
   'အလှူလက်မခံပါ',
   'ရုပ်သိမ်းပြီး',
 ];
+
+/// Maps the pending status label to the wording for the signed-in account.
+/// Monk accounts see စောင့်ဆိုင်းဆဲ; donor accounts keep လျှောက်ထားဆဲ.
+List<DonationStatusItem> applyAccountStatusLabels(
+  List<DonationStatusItem> statuses, {
+  required bool isMonk,
+}) => [
+  for (final item in statuses)
+    if (item.id == DonationStatus.pendingReview)
+      DonationStatusItem(
+        id: item.id,
+        name: item.name,
+        label: isMonk ? 'စောင့်ဆိုင်းဆဲ' : 'လျှောက်ထားဆဲ',
+      )
+    else
+      item,
+];
+
+/// Builds the fallback status list with account-appropriate pending wording.
+List<DonationStatusItem> defaultAccountStatusItems({required bool isMonk}) =>
+    applyAccountStatusLabels([
+      for (var i = 0; i < donationStatuses.length; i++)
+        DonationStatusItem(id: i, name: 'Status$i', label: donationStatuses[i]),
+    ], isMonk: isMonk);
 
 String donationStatusLabel(
   int status, [

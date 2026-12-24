@@ -742,9 +742,9 @@ void main() {
     // Assert
     expect(find.text('အလှူမှတ်တမ်း ၁၂'), findsNWidgets(2));
     expect(find.text('လျှောက်ထားဆဲ'), findsOneWidget);
-    expect(find.text('လျှောက်ထားပြီး'), findsOneWidget);
+    expect(find.text('လက်ခံပြီး'), findsOneWidget);
     expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsNWidgets(3));
-    expect(find.text('လှူဒါန်းမှုပြီးစီး'), findsOneWidget);
+    expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -1946,7 +1946,7 @@ void main() {
 
           // Day 6 semantics label includes both scheduled and completed counts
           final day6Node = find.bySemanticsLabel(
-            RegExp(r'အချိန်သတ်မှတ်ပြီး ၁ ခု.*လှူဒါန်းမှုပြီးစီး ၁ ခု'),
+            RegExp(r'အချိန်သတ်မှတ်ပြီး ၁ ခု၊ ကပ်လှူပြီးစီး ၁ ခု'),
           );
           expect(day6Node, findsOneWidget);
 
