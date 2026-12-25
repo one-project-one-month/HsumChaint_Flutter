@@ -283,6 +283,9 @@ class MobileRepository {
   Future<void> updateUserSettings(String userId, Json body) =>
       _call('PUT', '/api/v1/user/$userId/settings', body: body);
 
+  Future<void> savePushToken(int userId, String token) =>
+      _call('PUT', '/api/v1/user/$userId/push-token', body: {'token': token});
+
   Future<Json> getMonkProfile(String userId) =>
       _object('/api/v1/user/$userId/monk-profile');
 

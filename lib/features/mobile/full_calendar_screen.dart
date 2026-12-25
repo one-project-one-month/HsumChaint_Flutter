@@ -55,7 +55,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
   }
 
   int _defaultDayFor(DateTime m) {
-    final now = DateTime.now();
+    final now = myanmarToday();
     if (m.year == now.year && m.month == now.month) return now.day;
     return 1;
   }
@@ -91,7 +91,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
   }
 
   void _goToday() {
-    final now = DateTime.now();
+    final now = myanmarToday();
     final changedMonth = _month.year != now.year || _month.month != now.month;
     setState(() {
       _month = DateTime(now.year, now.month);
@@ -322,7 +322,11 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     final offset = _month.weekday % 7;
     final dayDonations = hideData
         ? const <Donation>[]
-        : donationsOnDay(summary, _selectedDay);
+        : donationsOnDay(
+            summary,
+            _selectedDay,
+            includeCancelled: !widget.user.isMonk,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -341,8 +345,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth / 7;
-              final cellHeight =
-                  MediaQuery.textScalerOf(context).scale(22) + 46;
+              final cellHeight = calendarDayCellHeight(context);
               const weekdays = [
                 'Sun',
                 'Mon',
@@ -409,6 +412,8 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
             },
           ),
         ),
+        const SizedBox(height: 12),
+        CalendarStatusLegend(statuses: widget.statuses),
         if (!hideData) ...[
           const SizedBox(height: 16),
           const Divider(height: 1),
@@ -424,11 +429,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     CalendarSummary summary, {
     required bool hideData,
   }) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final dark = theme.brightness == Brightness.dark;
-    final now = DateTime.now();
-    final todayDate = DateTime(now.year, now.month, now.day);
+    final todayDate = myanmarToday();
     final cellDate = DateTime(_month.year, _month.month, day);
     final isToday = cellDate == todayDate;
     final isPast = cellDate.isBefore(todayDate);
@@ -458,135 +459,19 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     }
     final hasCountOnly = count > 0 && rawDonations.isEmpty;
 
-    final Color fillColor;
-    final Color textColor;
-    final BoxBorder? circleBorder;
-    if (isToday) {
-      fillColor = scheme.primary;
-      textColor = scheme.onPrimary;
-      circleBorder = null;
-    } else if (isPast) {
-      fillColor = dark ? scheme.surfaceContainerHighest : scheme.onSurface;
-      textColor = dark ? scheme.onSurface : theme.scaffoldBackgroundColor;
-      circleBorder = null;
-    } else {
-      fillColor = Colors.transparent;
-      textColor = scheme.onSurface;
-      circleBorder = Border.all(color: scheme.outline, width: 1.5);
-    }
-
-    final mm = myanmarDateFromGregorian(cellDate);
-    final statusSummary = statusCounts.isNotEmpty
-        ? statusCounts.entries
-              .map(
-                (e) =>
-                    '${donationStatusLabel(e.key, widget.statuses)} ${burmeseNumber(e.value)} ခု',
-              )
-              .join('၊ ')
-        : '${burmeseNumber(count)} လှူဒါန်းမှု';
-
-    final semanticParts = [
-      burmeseDayMonth(cellDate),
-      mm.fullLabel,
-      if (isToday) 'ယနေ့',
-      if (isSelected) 'ရွေးချယ်ထားသည်',
-      statusSummary,
-    ];
-
-    return Semantics(
-      button: true,
-      selected: isSelected,
-      label: semanticParts.join(' · '),
-      excludeSemantics: true,
-      onTap: () => setState(() => _selectedDay = day),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(24),
+    return Padding(
+      padding: const EdgeInsets.all(1),
+      child: CalendarDayCell(
+        day: day,
+        date: cellDate,
+        isToday: isToday,
+        isPast: isPast,
+        isSelected: isSelected,
+        count: count,
+        statusCounts: statusCounts,
+        hasCountOnly: hasCountOnly,
+        statuses: widget.statuses,
         onTap: () => setState(() => _selectedDay = day),
-        child: Column(
-          children: [
-            const SizedBox(height: 2),
-            // Same height with or without the ring, so every row lines up.
-            SizedBox(
-              height: 42,
-              child: Center(
-                child: Container(
-                  padding: isSelected
-                      ? const EdgeInsets.all(2)
-                      : EdgeInsets.zero,
-                  decoration: isSelected
-                      ? BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: scheme.primary, width: 2),
-                        )
-                      : null,
-                  child: Container(
-                    width: isSelected ? 34 : 38,
-                    height: isSelected ? 34 : 38,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: fillColor,
-                      border: circleBorder,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        toBurmeseDigits('$day'),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: textColor,
-                          fontWeight: isSelected || isToday
-                              ? FontWeight.bold
-                              : FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            if (mm.isSabbath) ...[
-              const SizedBox(height: 1),
-              Text(
-                mm.shortLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.bold,
-                  color: scheme.primary,
-                ),
-              ),
-            ],
-            const SizedBox(height: 2),
-            if (statusCounts.isNotEmpty)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final s in statusCounts.keys)
-                    Container(
-                      width: 5,
-                      height: 5,
-                      margin: const EdgeInsets.symmetric(horizontal: 1),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: donationStatusColors(context, s).dot,
-                      ),
-                    ),
-                ],
-              )
-            else if (hasCountOnly)
-              Container(
-                width: 5,
-                height: 5,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: scheme.onSurfaceVariant,
-                ),
-              )
-            else
-              const SizedBox(height: 5),
-          ],
-        ),
       ),
     );
   }
@@ -704,7 +589,7 @@ class _FullCalendarScreenState extends State<FullCalendarScreen> {
     final typeTitle = d.type == 5 && d.customType.isNotEmpty
         ? d.customType
         : d.typeLabel;
-    final pickup = d.pickup?.toLocal();
+    final pickup = d.pickup == null ? null : utcToMyanmar(d.pickup!);
     final schedule = pickup != null
         ? burmeseTime(pickup.hour, pickup.minute)
         : d.dropoff != null

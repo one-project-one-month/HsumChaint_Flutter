@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:hsum_chaint/features/home/screens/home_screen.dart';
 import 'package:hsum_chaint/features/mobile/calendar_screen.dart';
+import 'package:hsum_chaint/features/mobile/full_calendar_screen.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart' hide fail;
 import 'package:get/get.dart';
@@ -685,6 +686,16 @@ void main() {
 
     await tester.tap(find.text('လက်ခံမည်'));
     await tester.pumpAndSettle();
+    expect(find.text('ဤအလှူကို လက်ခံမည်လား။'), findsOneWidget);
+    expect(adapter.requests, isEmpty);
+
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('လက်ခံမည်'),
+      ),
+    );
+    await tester.pumpAndSettle();
 
     expect(adapter.requests.single.path, '/api/v1/donations/11/review');
     expect(adapter.requests.single.data['status'], 1);
@@ -740,7 +751,7 @@ void main() {
 
     // Assert
     expect(find.text('အလှူမှတ်တမ်း ၁၂'), findsNWidgets(2));
-    expect(find.text('စောင့်ဆိုင်းဆဲ'), findsOneWidget);
+    expect(find.text('လျှောက်ထားဆဲ'), findsOneWidget);
     expect(find.text('လက်ခံပြီး'), findsOneWidget);
     expect(find.text('အချိန်သတ်မှတ်ပြီး'), findsNWidgets(3));
     expect(find.text('ကပ်လှူပြီးစီး'), findsOneWidget);
@@ -1109,6 +1120,9 @@ void main() {
     'calendar hides old dots and dims summary during arrow, month sheet, chip change, and error retry',
     (tester) async {
       // Arrange
+      tester.view.physicalSize = const Size(375, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       final now = DateTime.now();
       final pendingCompleters = <Completer<ResponseBody>>[];
 
@@ -1316,10 +1330,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Act: open delete dialog
-      final deleteBtn = find.text('ကျောင်းတိုက်ဖျက်ရန်');
-      await tester.ensureVisible(deleteBtn);
-      await tester.tap(deleteBtn);
+      // Act: open delete dialog from the overflow menu
+      await tester.tap(find.byTooltip('နောက်ထပ် လုပ်ဆောင်ချက်များ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('ကျောင်းတိုက်ဖျက်ရန်'));
       await tester.pumpAndSettle();
 
       // Assert: dialog shows monastery name and red confirm button
@@ -1469,6 +1483,11 @@ void main() {
       await tester.pumpAndSettle();
 
       // Assert
+      await tester.scrollUntilVisible(
+        find.text('ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('ကပ်လှူပြီးစီး စုစုပေါင်းအလှူ'), findsOneWidget);
       expect(find.text('၁ ခု'), findsOneWidget);
       expect(find.textContaining('၉၅,၀၀၀'), findsNothing);
@@ -1515,6 +1534,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
+      await tester.scrollUntilVisible(
+        find.text('၀ ခု'),
+        300,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('၀ ခု'), findsWidgets);
     },
   );
@@ -1940,49 +1964,49 @@ void main() {
         expect(tester.takeException(), isNull);
 
         if (scale == 1.0) {
-          // Bottom link replaces the status legend on the calendar card
+          // Bottom link and legend with four status names
           expect(find.text('ပြက္ခဒိန်အပြည့်ကြည့်ရန် ›'), findsOneWidget);
+          for (final label in const [
+            'လျှောက်ထားဆဲ',
+            'လက်ခံပြီး',
+            'အချိန်သတ်မှတ်ပြီး',
+            'ကပ်လှူပြီးစီး',
+          ]) {
+            expect(find.text(label), findsWidgets);
+          }
 
           // Day 6 semantics label includes both scheduled and completed counts
           final day6Node = find.bySemanticsLabel(
-            RegExp(r'အချိန်သတ်မှတ်ပြီး ၁ ခု.*ကပ်လှူပြီးစီး ၁ ခု'),
+            RegExp(r'အချိန်သတ်မှတ်ပြီး ၁ ခု၊ ကပ်လှူပြီးစီး ၁ ခု'),
           );
           expect(day6Node, findsOneWidget);
 
-          // Day 6 cell has scheduled tint (#EFF6FF) and 2 dots (scheduled #2563EB, completed #166534)
-          final day6Material = tester.widget<Material>(
-            find
-                .descendant(of: day6Node, matching: find.byType(Material))
-                .first,
-          );
-          expect(day6Material.color, const Color(0xFFEFF6FF));
-
-          final day6Dots = tester
+          Iterable<Container> dotsIn(Finder cell) => tester
               .widgetList<Container>(
-                find.descendant(of: day6Node, matching: find.byType(Container)),
+                find.descendant(of: cell, matching: find.byType(Container)),
               )
               .where((c) {
                 final d = c.decoration;
-                return d is BoxDecoration && d.shape == BoxShape.circle;
-              })
-              .toList();
+                return d is BoxDecoration &&
+                    d.shape == BoxShape.circle &&
+                    c.constraints ==
+                        BoxConstraints.tightFor(width: 5, height: 5);
+              });
+
+          // Day 6 has 2 dots (scheduled #2563EB, completed #166534)
+          final day6Dots = dotsIn(day6Node).toList();
           expect(day6Dots, hasLength(2));
+          expect(
+            day6Dots.map((c) => (c.decoration as BoxDecoration).color),
+            containsAll(const [Color(0xFF2563EB), Color(0xFF166534)]),
+          );
 
           // Day 7 (rejected only) shows no dot
           final day7Node = find.bySemanticsLabel(
             RegExp(r'၇ .* · ၁ လှူဒါန်းမှု'),
           );
           expect(day7Node, findsOneWidget);
-          final day7Dots = tester
-              .widgetList<Container>(
-                find.descendant(of: day7Node, matching: find.byType(Container)),
-              )
-              .where((c) {
-                final d = c.decoration;
-                return d is BoxDecoration && d.shape == BoxShape.circle;
-              })
-              .toList();
-          expect(day7Dots, isEmpty);
+          expect(dotsIn(day7Node), isEmpty);
         }
       }
     },
@@ -2042,4 +2066,151 @@ void main() {
       expect(barColor, AppTheme.lightTheme.colorScheme.primary);
     }
   });
+
+  testWidgets(
+    'monk UI hides cancelled donations and cancelled status filter while donor keeps them',
+    (tester) async {
+      // Arrange
+      final adapter = FakeAdapter(
+        (_) => ok(
+          const [
+            {
+              'id': 201,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၁',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.scheduled,
+              'amount': 10000,
+            },
+            {
+              'id': 202,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၂',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.cancelled,
+              'amount': 20000,
+            },
+          ],
+          pagination: {
+            'nextCursor': null,
+            'hasNextPage': false,
+            'pageSize': 15,
+          },
+        ),
+      );
+
+      // Act: Monk DonationsScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              repo: MobileRepository(service(adapter)),
+              user: monk,
+              mine: const [Monastery(id: 4, name: 'မဟာစည်ကျောင်း')],
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert: Monk sees scheduled donation, not cancelled donation
+      expect(find.textContaining('ဒါယကာ ၁'), findsOneWidget);
+      expect(find.textContaining('ဒါယကာ ၂'), findsNothing);
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsNothing);
+
+      // Act: Open monk filter sheet and status dropdown
+      await tester.tap(find.text('ကျောင်းတိုက်များ'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(DropdownButtonFormField<int>).last);
+      await tester.pumpAndSettle();
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsNothing);
+
+      // Close dropdown & sheet
+      await tester.tapAt(const Offset(10, 10));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('ပိတ်ရန်'));
+      await tester.pumpAndSettle();
+
+      // Act: Donor DonationsScreen
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: Scaffold(
+            body: DonationsScreen(
+              key: const ValueKey('donor'),
+              repo: MobileRepository(service(adapter)),
+              user: UserModel.fromJson(session),
+              mine: const [Monastery(id: 4, name: 'မဟာစည်ကျောင်း')],
+              onChanged: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert: Donor still sees cancelled donation
+      expect(find.textContaining('ဒါယကာ ၁'), findsOneWidget);
+      expect(find.textContaining('ဒါယကာ ၂'), findsOneWidget);
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'monk FullCalendarScreen hides cancelled donations from day details',
+    (tester) async {
+      // Arrange
+      final summary = CalendarSummary(2, 30000, [
+        {
+          'day': 5,
+          'donationsCount': 2,
+          'donations': [
+            {
+              'id': 301,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၁',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.scheduled,
+              'amount': 10000,
+            },
+            {
+              'id': 302,
+              'donorId': 7,
+              'donorName': 'ဒါယကာ ၂',
+              'monasterySpaceId': 4,
+              'donationType': 0,
+              'status': DonationStatus.cancelled,
+              'amount': 20000,
+            },
+          ],
+        },
+      ]);
+
+      // Act
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.lightTheme,
+          home: FullCalendarScreen(
+            repo: MobileRepository(service(FakeAdapter((_) => ok(null)))),
+            user: monk,
+            mine: const [Monastery(id: 4, name: 'မဟာစည်ကျောင်း')],
+            initialMonth: DateTime(2026, 12),
+            initialDay: 5,
+            initialSummary: summary,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Assert
+      expect(find.text('၁ ခု'), findsWidgets);
+      expect(find.text('ရုပ်သိမ်းပြီး'), findsNothing);
+      expect(find.textContaining('ဒါယကာ ၂'), findsNothing);
+      expect(find.textContaining('ဒါယကာ ၁'), findsOneWidget);
+    },
+  );
 }

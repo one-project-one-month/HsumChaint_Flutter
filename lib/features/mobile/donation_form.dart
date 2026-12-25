@@ -5,20 +5,9 @@ import '../../data/models/user_model.dart';
 import '../../data/repositories/mobile_repository.dart';
 import 'common.dart';
 
-/// The API adds a TimeSpan to UTC midnight of the selected calendar day.
-/// A signed offset preserves the user's local day, including times before UTC midnight.
-String recurringTimeSpan(TimeOfDay time, DateTime date) {
-  final local = DateTime(
-    date.year,
-    date.month,
-    date.day,
-    time.hour,
-    time.minute,
-  );
-  final minutes = time.hour * 60 + time.minute - local.timeZoneOffset.inMinutes;
-  final absolute = minutes.abs();
-  return '${minutes < 0 ? '-' : ''}${(absolute ~/ 60).toString().padLeft(2, '0')}:${(absolute % 60).toString().padLeft(2, '0')}:00';
-}
+/// Formats a clock time as the plain `HH:mm:ss` value the API expects.
+String recurringClockTime(TimeOfDay time) =>
+    '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}:00';
 
 Future<bool> showDonationForm(
   BuildContext context,
@@ -66,13 +55,13 @@ class _DonationFormState extends State<DonationForm> {
   final donorName = TextEditingController(),
       donorId = TextEditingController(),
       customType = TextEditingController();
-  final day = TextEditingController(text: '${DateTime.now().day}'),
+  final day = TextEditingController(text: '${myanmarToday().day}'),
       months = TextEditingController(text: '3');
   final batch = <Json>[];
   int? monasteryId;
   int type = 1;
   bool manual = false, recurring = false, busy = false;
-  DateTime start = DateTime.now();
+  DateTime start = myanmarToday();
   DateTime? pickup, dropoff;
   TimeOfDay? pickupTime, dropoffTime;
   List<Monastery> get options {
@@ -528,8 +517,8 @@ class _DonationFormState extends State<DonationForm> {
       final afterNoon = recurring
           ? (pickupTime != null && pickupTime!.hour >= 12) ||
                 (dropoffTime != null && dropoffTime!.hour >= 12)
-          : (pickup != null && pickup!.toLocal().hour >= 12) ||
-                (dropoff != null && dropoff!.toLocal().hour >= 12);
+          : (pickup != null && utcToMyanmar(pickup!).hour >= 12) ||
+                (dropoff != null && utcToMyanmar(dropoff!).hour >= 12);
       if (afterNoon) {
         ScaffoldMessenger.of(
           context,
@@ -574,10 +563,11 @@ class _DonationFormState extends State<DonationForm> {
       'monthsCount': int.parse(months.text),
       'pickupTimeOfDay': pickupTime == null
           ? null
-          : recurringTimeSpan(pickupTime!, start),
+          : recurringClockTime(pickupTime!),
       'dropoffTimeOfDay': dropoffTime == null
           ? null
-          : recurringTimeSpan(dropoffTime!, start),
+          : recurringClockTime(dropoffTime!),
+      'timeZoneOffsetMinutes': 390,
     } else ...{
       'pickupTime': pickup?.toUtc().toIso8601String(),
       'dropoffTime': dropoff?.toUtc().toIso8601String(),

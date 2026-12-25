@@ -86,7 +86,11 @@ class _DonationsScreenState extends State<DonationsScreen> {
       if (!mounted) return;
       setState(() {
         _items.clear();
-        _items.addAll(result.items);
+        _items.addAll(
+          result.items.where(
+            (d) => !widget.user.isMonk || d.status != DonationStatus.cancelled,
+          ),
+        );
         _nextCursor = result.nextCursor;
         _hasNextPage = result.hasNextPage;
         _isLoadingInitial = false;
@@ -113,7 +117,11 @@ class _DonationsScreenState extends State<DonationsScreen> {
       );
       if (!mounted) return;
       setState(() {
-        _items.addAll(result.items);
+        _items.addAll(
+          result.items.where(
+            (d) => !widget.user.isMonk || d.status != DonationStatus.cancelled,
+          ),
+        );
         _nextCursor = result.nextCursor;
         _hasNextPage = result.hasNextPage;
         _isLoadingMore = false;
@@ -153,6 +161,7 @@ class _DonationsScreenState extends State<DonationsScreen> {
       monasteryId: monasteryId,
       status: status,
       statuses: widget.statuses,
+      includeCancelled: !widget.user.isMonk,
       scopeLabel: 'အားလုံး',
     );
     if (result == null || !mounted) return;

@@ -91,6 +91,21 @@ class _DonationMenuRow extends StatelessWidget {
   }
 }
 
+Future<bool> _confirmAccept(BuildContext context, Donation d) {
+  final type = d.type == 5 && d.customType.isNotEmpty
+      ? d.customType
+      : d.typeLabel;
+  final donor = d.donorName.trim();
+  final prefix = donor.isEmpty ? '' : '$donor ၏ ';
+  final notify = d.donorId != null ? ' အလှူရှင်ထံ အသိပေးပါမည်။' : '';
+  return confirmAction(
+    context,
+    'ဤအလှူကို လက်ခံမည်လား။',
+    message: '$prefix$type အလှူကို လက်ခံပါမည်။$notify',
+    confirmLabel: 'လက်ခံမည်',
+  );
+}
+
 Future<bool> _confirmDonationAction(
   BuildContext context,
   Donation d,
@@ -415,6 +430,7 @@ class _DonationCardState extends State<DonationCard> {
                   Expanded(
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
                         foregroundColor: scheme.error,
                         side: BorderSide(
                           color: scheme.error.withValues(alpha: 0.55),
@@ -422,7 +438,10 @@ class _DonationCardState extends State<DonationCard> {
                       ),
                       onPressed: busy ? null : () => _action('reject'),
                       icon: const Icon(Icons.close, size: 18),
-                      label: const Text('ငြင်းပယ်မည်'),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('ငြင်းပယ်မည်'),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -430,9 +449,15 @@ class _DonationCardState extends State<DonationCard> {
                     child: TactileFeedbackWrapper(
                       enabled: !busy,
                       child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
                         onPressed: busy ? null : _quickAccept,
                         icon: const Icon(Icons.check, size: 18),
-                        label: const Text('လက်ခံမည်'),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('လက်ခံမည်'),
+                        ),
                       ),
                     ),
                   ),
@@ -446,6 +471,7 @@ class _DonationCardState extends State<DonationCard> {
   }
 
   Future<void> _quickAccept() async {
+    if (!await _confirmAccept(context, widget.donation) || !mounted) return;
     setState(() => busy = true);
     final ok = await runAction(
       context,
@@ -680,7 +706,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                 'status': DonationStatus.rejected,
                 'note': note.text.trim(),
               }),
-              child: const Text('ငြင်းပယ်ရန်'),
+              child: const Text('ငြင်းပယ်မည်'),
             ),
           ),
           const SizedBox(width: 12),
@@ -690,7 +716,7 @@ class _ReviewSheetState extends State<_ReviewSheet> {
                 'status': DonationStatus.accepted,
                 'note': note.text.trim(),
               }),
-              child: const Text('လက်ခံရန်'),
+              child: const Text('လက်ခံမည်'),
             ),
           ),
         ],
@@ -737,21 +763,14 @@ class _UpdateStatusSheetState extends State<_UpdateStatusSheet> {
         decoration: const InputDecoration(labelText: 'အခြေအနေ အသစ်'),
         initialValue: selectedStatus,
         items: [
-          if (widget.statuses.isNotEmpty)
-            for (final item in widget.statuses)
-              DropdownMenuItem(
-                value: item.id,
-                child: Text(item.label, overflow: TextOverflow.ellipsis),
-              )
-          else
-            for (var i = 0; i < donationStatuses.length; i++)
-              DropdownMenuItem(
-                value: i,
-                child: Text(
-                  donationStatuses[i],
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
+          for (final item
+              in widget.statuses.isNotEmpty
+                  ? widget.statuses
+                  : defaultAccountStatusItems(isMonk: false))
+            DropdownMenuItem(
+              value: item.id,
+              child: Text(item.label, overflow: TextOverflow.ellipsis),
+            ),
         ],
         onChanged: (val) {
           if (val != null) setState(() => selectedStatus = val);
@@ -1127,6 +1146,9 @@ class _DonationDetailPageState extends State<DonationDetailPage> {
         'pickupTime': pickup.toUtc().toIso8601String(),
         'dropoffTime': dropoff.toUtc().toIso8601String(),
       };
+    } else if (action == 'review' &&
+        payload?['status'] == DonationStatus.accepted) {
+      if (!await _confirmAccept(context, d) || !mounted) return;
     } else if (payload == null) {
       if (!await _confirmDonationAction(context, d, action) || !mounted) {
         return;

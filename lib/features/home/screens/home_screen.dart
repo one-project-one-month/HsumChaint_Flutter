@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import '../../../presentation/widgets/app_logo.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,7 @@ import '../../mobile/donations_screen.dart';
 import '../../mobile/monasteries_screen.dart';
 import '../../mobile/notifications_screen.dart';
 import '../../mobile/profile_screen.dart';
+import '../../mobile/push_service.dart';
 import '../../mobile/common.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,6 +33,13 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Monastery> _loadedMine = const [];
   int _unread = 0;
   int _contentVersion = 0;
+  final PushService? _push = Get.isRegistered<PushService>()
+      ? Get.find<PushService>()
+      : null;
+  StreamSubscription<String?>? _pushMessages;
+  Worker? _pushTaps;
+  bool _notificationsOpen = false;
+  final _notificationsVersion = ValueNotifier(0);
   static const tabs = [
     'calendar',
     'donations',
@@ -42,9 +51,52 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _statuses = defaultAccountStatusItems(
+      isMonk: auth.currentUser.value?.isMonk ?? false,
+    );
     _mine = _fetchMine();
     _loadStatuses();
     _loadUnread();
+    final push = _push;
+    if (push != null) {
+      _pushMessages = push.messages.listen(_showPushMessage);
+      _pushTaps = ever(push.openRequested, (_) => _openTappedPush());
+      WidgetsBinding.instance.addPostFrameCallback((_) => _openTappedPush());
+    }
+  }
+
+  @override
+  void dispose() {
+    _pushMessages?.cancel();
+    _pushTaps?.dispose();
+    _notificationsVersion.dispose();
+    super.dispose();
+  }
+
+  void _showPushMessage(String? text) {
+    if (!mounted) return;
+    _loadUnread();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          toBurmeseDigits(text ?? 'အသိပေးချက်အသစ် ရောက်ရှိပါသည်။'),
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+    );
+  }
+
+  void _openTappedPush() {
+    final push = _push;
+    if (!mounted || push == null || !push.openRequested.value) return;
+    push.openRequested.value = false;
+    _loadUnread();
+    if (_notificationsOpen) {
+      _notificationsVersion.value++;
+    } else {
+      _openNotifications();
+    }
   }
 
   Future<List<Monastery>> _fetchMine() async {
@@ -55,7 +107,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadStatuses() async {
     final items = await repo.fetchStatuses();
-    if (mounted) setState(() => _statuses = items);
+    final labeled = applyAccountStatusLabels(
+      items,
+      isMonk: auth.currentUser.value?.isMonk ?? false,
+    );
+    if (mounted) setState(() => _statuses = labeled);
   }
 
   Future<void> _loadUnread() async {
@@ -93,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _openNotifications() async {
     final user = auth.currentUser.value;
     if (user == null) return;
+    _notificationsOpen = true;
     final target = await Navigator.of(context).push<String>(
       MaterialPageRoute<String>(
         builder: (context) => Scaffold(
@@ -111,11 +168,15 @@ class _HomeScreenState extends State<HomeScreen> {
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 840),
-                child: NotificationsScreen(
-                  repo: repo,
-                  userId: int.parse(user.id),
-                  onChanged: _loadUnread,
-                  onNavigate: (path) => Navigator.of(context).pop(path),
+                child: ValueListenableBuilder(
+                  valueListenable: _notificationsVersion,
+                  builder: (context, version, _) => NotificationsScreen(
+                    key: ValueKey(version),
+                    repo: repo,
+                    userId: int.parse(user.id),
+                    onChanged: _loadUnread,
+                    onNavigate: (path) => Navigator.of(context).pop(path),
+                  ),
                 ),
               ),
             ),
@@ -123,6 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+    _notificationsOpen = false;
     if (!mounted) return;
     _loadUnread();
     if (target != null) context.go(target);
@@ -464,6 +526,29 @@ class NotchedBottomNavBar extends StatelessWidget {
     required this.onCreatePressed,
   });
 
+  /// Two tabs sized by their labels, so a long name keeps its full text size.
+  Widget _tabPair(int first, double height) => Table(
+    defaultColumnWidth: const IntrinsicColumnWidth(flex: 1),
+    children: [
+      TableRow(
+        children: [
+          for (var i = first; i < first + 2; i++)
+            SizedBox(
+              height: height,
+              child: NotchedBottomNavItem(
+                label: labels[i],
+                icon: icons[i],
+                activeIcon: activeIcons[i],
+                selected: selectedIndex == i,
+                reduceMotion: reduceMotion,
+                onTap: () => onTabSelected(i),
+              ),
+            ),
+        ],
+      ),
+    ],
+  );
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -501,29 +586,9 @@ class NotchedBottomNavBar extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (var i = 0; i < 2; i++)
-                      Expanded(
-                        child: NotchedBottomNavItem(
-                          label: labels[i],
-                          icon: icons[i],
-                          activeIcon: activeIcons[i],
-                          selected: selectedIndex == i,
-                          reduceMotion: reduceMotion,
-                          onTap: () => onTabSelected(i),
-                        ),
-                      ),
+                    Expanded(child: _tabPair(0, pillHeight)),
                     if (canCreate) const SizedBox(width: 74),
-                    for (var i = 2; i < 4; i++)
-                      Expanded(
-                        child: NotchedBottomNavItem(
-                          label: labels[i],
-                          icon: icons[i],
-                          activeIcon: activeIcons[i],
-                          selected: selectedIndex == i,
-                          reduceMotion: reduceMotion,
-                          onTap: () => onTabSelected(i),
-                        ),
-                      ),
+                    Expanded(child: _tabPair(2, pillHeight)),
                   ],
                 ),
               ),
@@ -548,20 +613,14 @@ class NotchedBottomNavBar extends StatelessWidget {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        gradient: const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFFB45309), Color(0xFFEA580C)],
-                        ),
+                        color: scheme.primary,
                         boxShadow: [
                           BoxShadow(
-                            color:
-                                (dark
-                                        ? const Color(0xFFF59E0B)
-                                        : const Color(0xFF9A4A00))
-                                    .withValues(alpha: dark ? 0.36 : 0.38),
-                            blurRadius: 16,
-                            offset: const Offset(0, 6),
+                            color: const Color(
+                              0xFF3B3028,
+                            ).withValues(alpha: dark ? 0.34 : 0.18),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
@@ -572,14 +631,14 @@ class NotchedBottomNavBar extends StatelessWidget {
                         child: InkWell(
                           customBorder: const CircleBorder(),
                           onTap: onCreatePressed,
-                          child: const SizedBox(
+                          child: SizedBox(
                             width: fabSize,
                             height: fabSize,
                             child: Center(
                               child: Icon(
                                 Icons.add_rounded,
                                 size: 28,
-                                color: Colors.white,
+                                color: scheme.onPrimary,
                               ),
                             ),
                           ),
@@ -634,7 +693,7 @@ class NotchedBottomNavItem extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 1, vertical: 6),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -654,20 +713,22 @@ class NotchedBottomNavItem extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: AnimatedDefaultTextStyle(
-                  duration: animDuration,
-                  curve: curve,
-                  style: (theme.textTheme.labelSmall ?? const TextStyle())
-                      .copyWith(
-                        fontSize: 11,
-                        fontWeight: selected
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                        color: color,
-                      ),
-                  child: Text(label, maxLines: 1),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: AnimatedDefaultTextStyle(
+                    duration: animDuration,
+                    curve: curve,
+                    style: (theme.textTheme.labelSmall ?? const TextStyle())
+                        .copyWith(
+                          fontSize: 12,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: color,
+                        ),
+                    child: Text(label, maxLines: 1),
+                  ),
                 ),
               ),
               const SizedBox(height: 2),

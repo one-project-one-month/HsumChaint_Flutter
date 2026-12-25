@@ -330,7 +330,7 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
                             style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           Text(
-                            'တာဝန်အဆင့်: ${invitation['spaceRoleName'] ?? ''}',
+                            'တာဝန်အဆင့်: ${roleDisplayName(invitation['spaceRoleName']?.toString())}',
                           ),
                           Text(
                             'ဖိတ်ကြားသူ: ${invitation['invitedByName'] ?? ''}',
@@ -484,7 +484,7 @@ class _MonasteriesScreenState extends State<MonasteriesScreen> {
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
                   (current.roleName ?? '').isNotEmpty
-                      ? 'အဖွဲ့ဝင် · ${current.roleName}'
+                      ? 'အဖွဲ့ဝင် · ${roleDisplayName(current.roleName)}'
                       : 'အဖွဲ့ဝင်',
                   style: TextStyle(
                     color: Theme.of(context).colorScheme.onSurfaceVariant,

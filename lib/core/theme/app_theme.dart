@@ -64,6 +64,12 @@ class AppTheme {
           onPrimaryContainer: dark
               ? AppColors.primaryContainer
               : AppColors.onPrimaryContainer,
+          secondaryContainer: dark
+              ? const Color(0xFF51331A)
+              : AppColors.primaryContainer,
+          onSecondaryContainer: dark
+              ? AppColors.primaryContainer
+              : AppColors.onPrimaryContainer,
           secondary: dark ? const Color(0xFFF2C574) : AppColors.secondary,
           onSecondary: dark ? const Color(0xFF392300) : const Color(0xFF241500),
           error: dark ? AppColors.errorDark : AppColors.errorLight,
@@ -123,28 +129,42 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surface,
+        fillColor: dark
+            ? const Color(0xFF2C2520)
+            : AppColors.surfaceContainerLowLight,
         hintStyle: TextStyle(color: muted),
         labelStyle: TextStyle(color: muted),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
+          horizontal: 16,
           vertical: 16,
         ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: border),
+        ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: scheme.outline),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: scheme.primary, width: 1.5),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.error),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.error, width: 1.5),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 50),
+          elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
@@ -152,18 +172,23 @@ class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: scheme.primary,
           foregroundColor: scheme.onPrimary,
-          minimumSize: const Size(48, 48),
+          minimumSize: const Size(48, 50),
           elevation: 0,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
+          side: BorderSide(
+            color: dark
+                ? border.withValues(alpha: 0.85)
+                : scheme.outline.withValues(alpha: 0.28),
+          ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
         ),
       ),
@@ -209,6 +234,11 @@ class AppTheme {
         dialBackgroundColor: base.colorScheme.surfaceContainerHighest,
         hourMinuteColor: base.colorScheme.surfaceContainerHighest,
         hourMinuteTextColor: base.colorScheme.onSurface,
+        // The default 57px cuts Burmese digit tails in the fixed-height box.
+        hourMinuteTextStyle: const TextStyle(
+          fontFamily: 'Padauk',
+          fontSize: 44,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       ),
       popupMenuTheme: PopupMenuThemeData(

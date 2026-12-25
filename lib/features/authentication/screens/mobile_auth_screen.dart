@@ -94,8 +94,10 @@ class _MobileAuthScreenState extends State<MobileAuthScreen>
         ? scheme.primary.withValues(alpha: 0.22)
         : Colors.white.withValues(alpha: 0.72);
 
+    final compact = MediaQuery.sizeOf(context).width < 380;
+    final cardPadding = compact ? 16.0 : 20.0;
     final formCardContent = Container(
-      padding: const EdgeInsets.all(20),
+      padding: EdgeInsets.all(cardPadding),
       decoration: BoxDecoration(
         color: glassColor,
         borderRadius: BorderRadius.circular(24),
@@ -151,235 +153,317 @@ class _MobileAuthScreenState extends State<MobileAuthScreen>
                     key: ValueKey(widget.register),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                    if (widget.register) ...[
-                      Text(
-                        'အကောင့်အမျိုးအစား ရွေးချယ်ပါ',
-                        style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                          color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w600,
+                      if (widget.register) ...[
+                        Text(
+                          'အကောင့်အမျိုးအစား ရွေးချယ်ပါ',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
+                                fontWeight: FontWeight.w600,
+                              ),
                         ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _RoleOptionCard(
+                        const SizedBox(height: 10),
+                        LayoutBuilder(
+                          builder: (context, constraints) {
+                            final stackRoles =
+                                constraints.maxWidth < 300 ||
+                                MediaQuery.textScalerOf(context).scale(14) > 20;
+                            final donorCard = _RoleOptionCard(
                               label: 'အလှူရှင်',
                               icon: Icons.volunteer_activism_outlined,
                               selected: !_monk,
                               onTap: () => setState(() => _monk = false),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _RoleOptionCard(
+                            );
+                            final monkCard = _RoleOptionCard(
                               label: 'သံဃာတော်',
                               icon: Icons.temple_buddhist_outlined,
                               selected: _monk,
                               onTap: () => setState(() => _monk = true),
+                            );
+                            if (stackRoles) {
+                              return Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  donorCard,
+                                  const SizedBox(height: 10),
+                                  monkCard,
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                Expanded(child: donorCard),
+                                const SizedBox(width: 12),
+                                Expanded(child: monkCard),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: 20),
+                        _field(
+                          'အမည်',
+                          auth.usernameController,
+                          required: true,
+                          autofillHints: const [AutofillHints.name],
+                        ),
+                        _field(
+                          'အီးမေးလ်',
+                          auth.emailController,
+                          required: true,
+                          keyboard: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'ကျေးဇူးပြု၍ အီးမေးလ် ဖြည့်စွက်ပေးပါ။';
+                            }
+                            if (!GetUtils.isEmail(v.trim())) {
+                              return 'မှန်ကန်သော အီးမေးလ်လိပ်စာ ဖြစ်ရပါမည်။';
+                            }
+                            return null;
+                          },
+                        ),
+                        _field(
+                          'ဆက်သွယ်ရန် ဖုန်းနံပါတ် (ရှိပါက)',
+                          auth.phoneController,
+                          keyboard: TextInputType.phone,
+                          autofillHints: const [AutofillHints.telephoneNumber],
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9+]'),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-                      _field(
-                        'အမည်',
-                        auth.usernameController,
-                        required: true,
-                        autofillHints: const [AutofillHints.name],
-                      ),
-                      _field(
-                        'အီးမေးလ်',
-                        auth.emailController,
-                        required: true,
-                        keyboard: TextInputType.emailAddress,
-                        autofillHints: const [AutofillHints.email],
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) {
-                            return 'ကျေးဇူးပြု၍ အီးမေးလ် ဖြည့်စွက်ပေးပါ။';
-                          }
-                          if (!GetUtils.isEmail(v.trim())) {
-                            return 'မှန်ကန်သော အီးမေးလ်လိပ်စာ ဖြစ်ရပါမည်။';
-                          }
-                          return null;
-                        },
-                      ),
-                      _field(
-                        'ဆက်သွယ်ရန် ဖုန်းနံပါတ် (ရှိပါက)',
-                        auth.phoneController,
-                        keyboard: TextInputType.phone,
-                        autofillHints: const [AutofillHints.telephoneNumber],
-                        inputFormatters: [
-                          FilteringTextInputFormatter.allow(RegExp(r'[0-9+]')),
-                        ],
-                        validator: (v) {
-                          if (v != null &&
-                              v.trim().isNotEmpty &&
-                              !RegExp(r'^\+?[0-9]{7,15}$').hasMatch(v.trim())) {
-                            return 'ဖုန်းနံပါတ်သည် အင်္ဂလိပ်ဂဏန်းများသာ ဖြစ်ရပါမည်။';
-                          }
-                          return null;
-                        },
-                      ),
-                    ] else ...[
-                      _field(
-                        'အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ်',
-                        auth.emailController,
-                        required: true,
-                        keyboard: TextInputType.text,
-                        autofillHints: const [
-                          AutofillHints.username,
-                          AutofillHints.email,
-                        ],
-                        validator: (v) {
-                          if (v == null || v.trim().isEmpty) {
-                            return 'ကျေးဇူးပြု၍ အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ် ဖြည့်စွက်ပေးပါ။';
-                          }
-                          final val = v.trim();
-                          final isEmail = GetUtils.isEmail(val);
-                          final isPhone = RegExp(
-                            r'^\+?[0-9]{7,15}$',
-                          ).hasMatch(val);
-                          if (!isEmail && !isPhone) {
-                            return 'မှန်ကန်သော အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ် ဖြစ်ရပါမည်။';
-                          }
-                          return null;
-                        },
-                      ),
-                    ],
+                          ],
+                          validator: (v) {
+                            if (v != null &&
+                                v.trim().isNotEmpty &&
+                                !RegExp(
+                                  r'^\+?[0-9]{7,15}$',
+                                ).hasMatch(v.trim())) {
+                              return 'ဖုန်းနံပါတ်သည် အင်္ဂလိပ်ဂဏန်းများသာ ဖြစ်ရပါမည်။';
+                            }
+                            return null;
+                          },
+                        ),
+                      ] else ...[
+                        _field(
+                          'အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ်',
+                          auth.emailController,
+                          required: true,
+                          keyboard: TextInputType.text,
+                          autofillHints: const [
+                            AutofillHints.username,
+                            AutofillHints.email,
+                          ],
+                          validator: (v) {
+                            if (v == null || v.trim().isEmpty) {
+                              return 'ကျေးဇူးပြု၍ အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ် ဖြည့်စွက်ပေးပါ။';
+                            }
+                            final val = v.trim();
+                            final isEmail = GetUtils.isEmail(val);
+                            final isPhone = RegExp(
+                              r'^\+?[0-9]{7,15}$',
+                            ).hasMatch(val);
+                            if (!isEmail && !isPhone) {
+                              return 'မှန်ကန်သော အီးမေးလ် သို့မဟုတ် ဖုန်းနံပါတ် ဖြစ်ရပါမည်။';
+                            }
+                            return null;
+                          },
+                        ),
+                      ],
 
-                    TextFormField(
-                      controller: auth.passwordController,
-                      obscureText: _obscure,
-                      autofillHints: widget.register
-                          ? const [AutofillHints.newPassword]
-                          : const [AutofillHints.password],
-                      decoration: InputDecoration(
-                        labelText: 'စကားဝှက်',
-                        suffixIcon: IconButton(
-                          tooltip: 'စကားဝှက် ပြမည် / ဝှက်မည်',
-                          icon: Icon(
-                            _obscure
-                                ? Icons.visibility_outlined
-                                : Icons.visibility_off_outlined,
-                          ),
-                          onPressed: () => setState(() => _obscure = !_obscure),
-                        ),
-                      ),
-                      validator: (v) {
-                        if (v == null || v.isEmpty) {
-                          return 'ကျေးဇူးပြု၍ စကားဝှက် ဖြည့်စွက်ပေးပါ။';
-                        }
-                        if (v.length < 6) {
-                          return 'စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။';
-                        }
-                        if (!RegExp(r'^[\x21-\x7E]+$').hasMatch(v)) {
-                          return 'စကားဝှက်သည် အင်္ဂလိပ်စာလုံးနှင့် သင်္ကေတများသာ ဖြစ်ရပါမည်။';
-                        }
-                        return null;
-                      },
-                    ),
-                    if (!widget.register) ...[
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: () =>
-                              context.push(AppRoutes.forgotPasswordPath),
-                          child: const Text('စကားဝှက် မေ့နေပါသလား။'),
-                        ),
-                      ),
-                    ] else
-                      const SizedBox(height: 16),
-                    if (widget.register) ...[
                       TextFormField(
-                        controller: auth.confirmPasswordController,
-                        obscureText: _obscureConfirm,
-                        autofillHints: const [AutofillHints.newPassword],
+                        controller: auth.passwordController,
+                        obscureText: _obscure,
+                        textInputAction: widget.register
+                            ? TextInputAction.next
+                            : TextInputAction.done,
+                        onFieldSubmitted: widget.register
+                            ? null
+                            : (_) => _submit(),
+                        autofillHints: widget.register
+                            ? const [AutofillHints.newPassword]
+                            : const [AutofillHints.password],
                         decoration: InputDecoration(
-                          labelText: 'စကားဝှက် အတည်ပြုရန်',
+                          labelText: 'စကားဝှက်',
+                          helperText: widget.register
+                              ? 'အနည်းဆုံး ၆ လုံး (အင်္ဂလိပ်စာလုံးနှင့် သင်္ကေတ)'
+                              : null,
                           suffixIcon: IconButton(
-                            tooltip: 'စကားဝှက် ပြမည် / ဝှက်မည်',
+                            tooltip: _obscure
+                                ? 'စကားဝှက် ပြရန်'
+                                : 'စကားဝှက် ဝှက်ရန်',
                             icon: Icon(
-                              _obscureConfirm
+                              _obscure
                                   ? Icons.visibility_outlined
                                   : Icons.visibility_off_outlined,
                             ),
-                            onPressed: () => setState(
-                              () => _obscureConfirm = !_obscureConfirm,
-                            ),
+                            onPressed: () =>
+                                setState(() => _obscure = !_obscure),
                           ),
                         ),
-                        validator: (v) => v != auth.passwordController.text
-                            ? 'စကားဝှက်နှစ်ခု တူညီမှု မရှိပါ။'
-                            : null,
+                        validator: (v) {
+                          if (v == null || v.isEmpty) {
+                            return 'ကျေးဇူးပြု၍ စကားဝှက် ဖြည့်စွက်ပေးပါ။';
+                          }
+                          if (v.length < 6) {
+                            return 'စကားဝှက်သည် အနည်းဆုံး ၆ လုံး ရှိရပါမည်။';
+                          }
+                          if (!RegExp(r'^[\x21-\x7E]+$').hasMatch(v)) {
+                            return 'စကားဝှက်သည် အင်္ဂလိပ်စာလုံးနှင့် သင်္ကေတများသာ ဖြစ်ရပါမည်။';
+                          }
+                          return null;
+                        },
                       ),
-                      const SizedBox(height: 16),
-                      AnimatedSize(
-                        duration: MediaQuery.disableAnimationsOf(context)
-                            ? Duration.zero
-                            : const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        child: _monk
-                            ? Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  _field(
-                                    'ကျောင်းတိုက်အမည်',
-                                    auth.monasteryNameController,
-                                    required: true,
-                                  ),
-                                  _field(
-                                    'ကျောင်းတိုက်လိပ်စာ',
-                                    auth.monasteryAddressController,
-                                    required: true,
-                                  ),
-                                ],
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ],
-                    Obx(() {
-                      final busy =
-                          auth.isLoading.value || auth.isOtpLoading.value;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          TactileFeedbackWrapper(
-                            enabled: !busy,
-                            child: FilledButton(
-                              onPressed: busy ? null : _submit,
-                              child: busy
-                                  ? SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2.2,
-                                        color: Theme.of(
-                                          context,
-                                        ).colorScheme.onPrimary,
-                                      ),
-                                    )
-                                  : Text(
-                                      widget.register
-                                          ? 'အကောင့်ဖွင့်ရန်'
-                                          : 'ဝင်ရောက်ရန်',
-                                    ),
-                            ),
+                      if (!widget.register) ...[
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () =>
+                                context.push(AppRoutes.forgotPasswordPath),
+                            child: const Text('စကားဝှက် မေ့နေပါသလား။'),
                           ),
-                          if (busy)
-                            Semantics(
-                              liveRegion: true,
-                              child: const Padding(
-                                padding: EdgeInsets.only(top: 12),
-                                child: Text(
-                                  'ဝင်ရောက်နေသည်…',
-                                  textAlign: TextAlign.center,
-                                ),
+                        ),
+                      ] else
+                        const SizedBox(height: 16),
+                      if (widget.register) ...[
+                        TextFormField(
+                          controller: auth.confirmPasswordController,
+                          obscureText: _obscureConfirm,
+                          textInputAction: _monk
+                              ? TextInputAction.next
+                              : TextInputAction.done,
+                          onFieldSubmitted: _monk ? null : (_) => _submit(),
+                          autofillHints: const [AutofillHints.newPassword],
+                          decoration: InputDecoration(
+                            labelText: 'စကားဝှက် အတည်ပြုရန်',
+                            suffixIcon: IconButton(
+                              tooltip: _obscureConfirm
+                                  ? 'စကားဝှက် ပြရန်'
+                                  : 'စကားဝှက် ဝှက်ရန်',
+                              icon: Icon(
+                                _obscureConfirm
+                                    ? Icons.visibility_outlined
+                                    : Icons.visibility_off_outlined,
+                              ),
+                              onPressed: () => setState(
+                                () => _obscureConfirm = !_obscureConfirm,
                               ),
                             ),
-                        ],
-                      );
-                    }),
+                          ),
+                          validator: (v) => v != auth.passwordController.text
+                              ? 'စကားဝှက်နှစ်ခု တူညီမှု မရှိပါ။'
+                              : null,
+                        ),
+                        const SizedBox(height: 16),
+                        AnimatedSize(
+                          duration: MediaQuery.disableAnimationsOf(context)
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          child: _monk
+                              ? Container(
+                                  margin: const EdgeInsets.only(bottom: 16),
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    14,
+                                    14,
+                                    2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: scheme.primaryContainer.withValues(
+                                      alpha: dark ? 0.22 : 0.35,
+                                    ),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Icon(
+                                            Icons.temple_buddhist_outlined,
+                                            size: 18,
+                                            color: scheme.onPrimaryContainer,
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              'ကျောင်းတိုက်အချက်အလက်',
+                                              style: theme.textTheme.labelLarge
+                                                  ?.copyWith(
+                                                    color: scheme
+                                                        .onPrimaryContainer,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      _field(
+                                        'ကျောင်းတိုက်အမည်',
+                                        auth.monasteryNameController,
+                                        required: true,
+                                      ),
+                                      _field(
+                                        'ကျောင်းတိုက်လိပ်စာ',
+                                        auth.monasteryAddressController,
+                                        required: true,
+                                        textInputAction: TextInputAction.done,
+                                        onSubmitted: (_) => _submit(),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                      Obx(() {
+                        final busy =
+                            auth.isLoading.value || auth.isOtpLoading.value;
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            TactileFeedbackWrapper(
+                              enabled: !busy,
+                              child: FilledButton(
+                                onPressed: busy ? null : _submit,
+                                child: busy
+                                    ? SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2.2,
+                                          color: Theme.of(
+                                            context,
+                                          ).colorScheme.onPrimary,
+                                        ),
+                                      )
+                                    : Text(
+                                        widget.register
+                                            ? 'အကောင့်ဖွင့်ရန်'
+                                            : 'ဝင်ရောက်ရန်',
+                                      ),
+                              ),
+                            ),
+                            if (busy)
+                              Semantics(
+                                liveRegion: true,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(top: 12),
+                                  child: Text(
+                                    widget.register
+                                        ? 'အတည်ပြုကုဒ် ပို့နေသည်…'
+                                        : 'ဝင်ရောက်နေသည်…',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        );
+                      }),
                     ],
                   ),
                 ),
@@ -452,31 +536,32 @@ class _MobileAuthScreenState extends State<MobileAuthScreen>
                 right: 12,
                 child: Obx(() {
                   final isDark = themeController.isDarkMode;
-                  return ClipOval(
-                    child: BackdropFilter(
-                      filter: useFrost
-                          ? ImageFilter.blur(sigmaX: 14, sigmaY: 14)
-                          : ImageFilter.blur(sigmaX: 0, sigmaY: 0),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: glassColor,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: glassBorder),
-                        ),
-                        child: IconButton(
-                          tooltip: isDark
-                              ? 'နေ့အလင်းသို့ ပြောင်းရန်'
-                              : 'ညမှောင်သို့ ပြောင်းရန်',
-                          onPressed: themeController.toggleTheme,
-                          icon: Icon(
-                            isDark
-                                ? Icons.light_mode_outlined
-                                : Icons.dark_mode_outlined,
-                            color: scheme.onSurface,
-                          ),
-                        ),
+                  final button = DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: glassColor,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: glassBorder),
+                    ),
+                    child: IconButton(
+                      tooltip: isDark
+                          ? 'နေ့အလင်းသို့ ပြောင်းရန်'
+                          : 'ညမှောင်သို့ ပြောင်းရန်',
+                      onPressed: themeController.toggleTheme,
+                      icon: Icon(
+                        isDark
+                            ? Icons.light_mode_outlined
+                            : Icons.dark_mode_outlined,
+                        color: scheme.onSurface,
                       ),
                     ),
+                  );
+                  return ClipOval(
+                    child: useFrost
+                        ? BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                            child: button,
+                          )
+                        : button,
                   );
                 }),
               ),
@@ -492,6 +577,8 @@ class _MobileAuthScreenState extends State<MobileAuthScreen>
     TextEditingController controller, {
     bool required = false,
     TextInputType keyboard = TextInputType.text,
+    TextInputAction textInputAction = TextInputAction.next,
+    ValueChanged<String>? onSubmitted,
     Iterable<String>? autofillHints,
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
@@ -500,6 +587,8 @@ class _MobileAuthScreenState extends State<MobileAuthScreen>
     child: TextFormField(
       controller: controller,
       keyboardType: keyboard,
+      textInputAction: textInputAction,
+      onFieldSubmitted: onSubmitted,
       autofillHints: autofillHints,
       inputFormatters: inputFormatters,
       decoration: InputDecoration(labelText: label),
@@ -617,10 +706,7 @@ class _AuthModeSwitcher extends StatelessWidget {
             ),
           ),
           Row(
-            children: [
-              segment('ဝင်ရန်', false),
-              segment('အကောင့်သစ်', true),
-            ],
+            children: [segment('ဝင်ရန်', false), segment('အကောင့်သစ်', true)],
           ),
         ],
       ),
@@ -643,55 +729,65 @@ class _RoleOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final bgColor = selected
+        ? scheme.primaryContainer
+        : (dark ? const Color(0xFF2C2520) : scheme.surfaceContainerLow);
+    final borderColor = selected
+        ? scheme.primary.withValues(alpha: 0.45)
+        : scheme.outline.withValues(alpha: dark ? 0.22 : 0.14);
     return TactileFeedbackWrapper(
       child: Semantics(
         button: true,
         selected: selected,
         label: label,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(14),
-          child: AnimatedContainer(
-            duration: reduceMotion
-                ? Duration.zero
-                : const Duration(milliseconds: 180),
-            curve: Curves.easeOutCubic,
-            constraints: const BoxConstraints(minHeight: 56),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-            decoration: BoxDecoration(
-              color: selected ? scheme.primaryContainer : scheme.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: selected ? scheme.primary : scheme.outlineVariant,
-                width: selected ? 1.6 : 1,
-              ),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(
-                  icon,
-                  size: 20,
-                  color: selected
-                      ? scheme.onPrimaryContainer
-                      : scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurface,
+        excludeSemantics: true,
+        child: Material(
+          color: bgColor,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: borderColor, width: selected ? 1.2 : 1),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(14),
+            child: AnimatedContainer(
+              duration: reduceMotion
+                  ? Duration.zero
+                  : const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              constraints: const BoxConstraints(minHeight: 54),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    icon,
+                    size: 20,
+                    color: selected
+                        ? scheme.onPrimaryContainer
+                        : scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        fontWeight: selected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurface,
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

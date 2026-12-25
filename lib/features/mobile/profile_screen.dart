@@ -205,7 +205,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       title: Text(entry.value),
                       subtitle: Text(
-                        dateLabel(DateTime.tryParse(data[1][entry.key] ?? '')),
+                        clockTimeLabel(
+                          DateTime.tryParse(data[1][entry.key] ?? ''),
+                        ),
                       ),
                     ),
                 ],
@@ -316,6 +318,18 @@ class _SettingsSheetState extends State<_SettingsSheet> {
     for (final key in settingLabels.keys)
       key: DateTime.tryParse(widget.initial[key] ?? ''),
   };
+
+  String? _clockPayload(String key, DateTime? value) {
+    if (value == null) return null;
+    final original = DateTime.tryParse(widget.initial[key] ?? '');
+    final year = original?.year ?? 2000;
+    final month = original?.month ?? 1;
+    final day = original?.day ?? 1;
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${year.toString().padLeft(4, '0')}-${two(month)}-${two(day)}'
+        'T${two(value.hour)}:${two(value.minute)}:00Z';
+  }
+
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: MainAxisSize.min,
@@ -325,19 +339,31 @@ class _SettingsSheetState extends State<_SettingsSheet> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: Text(entry.value),
-          subtitle: Text(dateLabel(values[entry.key])),
+          subtitle: Text(clockTimeLabel(values[entry.key])),
           trailing: IconButton(
             tooltip: 'ရှင်းရန်',
             icon: const Icon(Icons.clear),
             onPressed: () => setState(() => values[entry.key] = null),
           ),
           onTap: () async {
-            final date = await pickDateTime(
-              context,
-              initial: values[entry.key],
+            final current = values[entry.key];
+            final time = await showTimePicker(
+              context: context,
+              initialTime: current == null
+                  ? const TimeOfDay(hour: 6, minute: 0)
+                  : TimeOfDay(hour: current.hour, minute: current.minute),
+              confirmText: 'ရွေးမည်',
             );
-            if (date != null && mounted) {
-              setState(() => values[entry.key] = date);
+            if (time != null && mounted) {
+              setState(
+                () => values[entry.key] = DateTime(
+                  2000,
+                  1,
+                  1,
+                  time.hour,
+                  time.minute,
+                ),
+              );
             }
           },
         ),
@@ -358,7 +384,8 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                     dropoff = values['dropoffTime'];
                 if (pickup != null &&
                     dropoff != null &&
-                    dropoff.isBefore(pickup)) {
+                    (dropoff.hour * 60 + dropoff.minute) <
+                        (pickup.hour * 60 + pickup.minute)) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text('ပြန်ပို့ချိန်ကို ပြန်စစ်ပါ။'),
@@ -368,7 +395,7 @@ class _SettingsSheetState extends State<_SettingsSheet> {
                 }
                 Navigator.pop(context, {
                   for (final entry in values.entries)
-                    entry.key: entry.value?.toUtc().toIso8601String(),
+                    entry.key: _clockPayload(entry.key, entry.value),
                 });
               },
               child: const Text('သိမ်းရန်'),

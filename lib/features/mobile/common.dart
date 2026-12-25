@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:intl/intl.dart';
+import '../../core/utils/myanmar_date.dart';
 import '../../data/models/mobile_models.dart';
 import '../../data/services/api_service.dart';
 
@@ -79,16 +80,36 @@ String toBurmeseDigits(String input) {
 String burmeseNumber(num value) =>
     toBurmeseDigits(NumberFormat.decimalPattern().format(value));
 
-/// Formats a month and year in full Burmese (e.g. `ဒီဇင်ဘာ ၂၀၂၆`).
-String burmeseMonthYear(DateTime date) {
-  final local = date.toLocal();
-  return '${burmeseMonths[local.month - 1]} ${toBurmeseDigits('${local.year}')}';
-}
+/// Formats a plain calendar date as month and year in full Burmese (e.g. `ဒီဇင်ဘာ ၂၀၂၆`).
+String burmeseMonthYear(DateTime date) =>
+    '${burmeseMonths[date.month - 1]} ${toBurmeseDigits('${date.year}')}';
 
-/// Formats day and month in full Burmese (e.g. `၁၂ ဒီဇင်ဘာ`).
-String burmeseDayMonth(DateTime date) {
-  final local = date.toLocal();
-  return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]}';
+/// Formats a plain calendar date as day and month in full Burmese (e.g. `၁၂ ဒီဇင်ဘာ`).
+String burmeseDayMonth(DateTime date) =>
+    '${toBurmeseDigits('${date.day}')} ${burmeseMonths[date.month - 1]}';
+
+/// Myanmar standard time offset from UTC.
+const myanmarTimeOffset = Duration(hours: 6, minutes: 30);
+
+/// Converts a UTC instant to Myanmar wall-clock time (UTC+06:30).
+/// Use the returned fields for display and date comparisons only.
+DateTime utcToMyanmar(DateTime instant) =>
+    (instant.isUtc ? instant : instant.toUtc()).add(myanmarTimeOffset);
+
+/// Converts a Myanmar wall-clock date and time into its UTC instant.
+DateTime myanmarToUtc(DateTime wallClock) => DateTime.utc(
+  wallClock.year,
+  wallClock.month,
+  wallClock.day,
+  wallClock.hour,
+  wallClock.minute,
+  wallClock.second,
+).subtract(myanmarTimeOffset);
+
+/// Today's calendar date in Myanmar time, with no time-of-day component.
+DateTime myanmarToday() {
+  final now = utcToMyanmar(DateTime.now());
+  return DateTime(now.year, now.month, now.day);
 }
 
 /// Respectful reminder that Burmese Buddhist monks do not consume food after noon.
@@ -112,11 +133,29 @@ String burmeseTime(int hour, int minute) {
 String timeOfDayLabel(TimeOfDay? time) =>
     time == null ? 'မသတ်မှတ်ရသေးပါ' : burmeseTime(time.hour, time.minute);
 
+/// Formats a stored clock time (hour and minute as stored, no zone shift).
+String clockTimeLabel(DateTime? value) =>
+    value == null ? 'မသတ်မှတ်ရသေးပါ' : burmeseTime(value.hour, value.minute);
+
 String dateLabel(DateTime? date) {
   if (date == null) return 'အချိန် မသတ်မှတ်ရသေးပါ';
-  final local = date.toLocal();
+  final local = utcToMyanmar(date);
   return '${toBurmeseDigits('${local.day}')} ${burmeseMonths[local.month - 1]} '
       '${toBurmeseDigits('${local.year}')} • ${burmeseTime(local.hour, local.minute)}';
+}
+
+/// Built-in space role display names. Custom roles keep their original name.
+const burmeseRoleNames = {
+  'owner': 'ကျောင်းထိုင်',
+  'admin': 'စီမံခန့်ခွဲသူ',
+  'editor': 'အယ်ဒီတာ',
+  'viewer': 'ကြည့်ရှုသူ',
+};
+
+String roleDisplayName(String? roleName) {
+  final name = roleName?.trim() ?? '';
+  if (name.isEmpty) return '';
+  return burmeseRoleNames[name.toLowerCase()] ?? name;
 }
 
 /// Reusable Shimmer Skeleton Card matching the Card theme shape
@@ -462,7 +501,9 @@ Future<DateTime?> pickDateTime(
   DateTime? initial,
   bool beforeNoonOnly = false,
 }) async {
-  final current = (initial ?? DateTime.now()).toLocal();
+  final current = initial == null
+      ? utcToMyanmar(DateTime.now())
+      : utcToMyanmar(initial);
   final date = await showDatePicker(
     context: context,
     initialDate: current,
@@ -486,7 +527,9 @@ Future<DateTime?> pickDateTime(
     ).showSnackBar(const SnackBar(content: Text(foodBeforeNoonMessage)));
     return null;
   }
-  return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  return myanmarToUtc(
+    DateTime(date.year, date.month, date.day, time.hour, time.minute),
+  );
 }
 
 typedef DonationStatusColors = ({
@@ -573,14 +616,14 @@ DonationStatusColors donationStatusColors(BuildContext context, int status) {
               fill: const Color(0xFF4A1526),
               text: const Color(0xFFFFA3B1),
               border: const Color(0xFF8A2A45),
-              dot: const Color(0xFFFFA3B1),
+              dot: const Color(0xFFCF90A2),
               cell: const Color(0xFF4A1526),
             )
           : (
               fill: const Color(0xFFFFE4E6),
               text: const Color(0xFF9F1239),
               border: const Color(0xFFFECDD3),
-              dot: const Color(0xFF9F1239),
+              dot: const Color(0xFFF45693),
               cell: const Color(0xFFFFE4E6),
             ),
     DonationStatus.cancelled =>
@@ -589,7 +632,7 @@ DonationStatusColors donationStatusColors(BuildContext context, int status) {
               fill: const Color(0xFF292524),
               text: const Color(0xFFD6D3D1),
               border: const Color(0xFF57534E),
-              dot: const Color(0xFFD6D3D1),
+              dot: const Color(0xFF736D69),
               cell: const Color(0xFF292524),
             )
           : (
@@ -804,6 +847,7 @@ Future<(int?, int?)?> showDonationFilters(
   required int? monasteryId,
   required int? status,
   List<DonationStatusItem> statuses = const [],
+  bool includeCancelled = true,
   String title = 'ကျောင်းတိုက်များ',
   String scopeLabel = 'မိမိ၏ ကျောင်းတိုက်များ',
 }) {
@@ -879,24 +923,24 @@ Future<(int?, int?)?> showDonationFilters(
                   decoration: const InputDecoration(labelText: 'အခြေအနေ'),
                   items: [
                     const DropdownMenuItem(value: -1, child: Text('အားလုံး')),
-                    if (statuses.isNotEmpty)
-                      for (final item in statuses)
-                        DropdownMenuItem(
-                          value: item.id,
-                          child: Text(
-                            item.label,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        )
-                    else
-                      for (var i = 0; i < donationStatuses.length; i++)
-                        DropdownMenuItem(
-                          value: i,
-                          child: Text(
-                            donationStatuses[i],
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                    for (final item
+                        in (statuses.isNotEmpty
+                                ? statuses
+                                : defaultAccountStatusItems(
+                                    isMonk: !includeCancelled,
+                                  ))
+                            .where(
+                              (s) =>
+                                  includeCancelled ||
+                                  s.id != DonationStatus.cancelled,
+                            ))
+                      DropdownMenuItem(
+                        value: item.id,
+                        child: Text(
+                          item.label,
+                          overflow: TextOverflow.ellipsis,
                         ),
+                      ),
                   ],
                   onChanged: (value) =>
                       update(() => draftStatus = value == -1 ? null : value),
@@ -924,4 +968,229 @@ Future<(int?, int?)?> showDonationFilters(
       ),
     ),
   );
+}
+
+/// Legend of the four statuses drawn as calendar dots, shared by both calendars.
+class CalendarStatusLegend extends StatelessWidget {
+  final List<DonationStatusItem> statuses;
+  const CalendarStatusLegend({super.key, this.statuses = const []});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Wrap(
+      spacing: 14,
+      runSpacing: 8,
+      children: [
+        for (final status in const [
+          DonationStatus.pendingReview,
+          DonationStatus.accepted,
+          DonationStatus.scheduled,
+          DonationStatus.completed,
+        ])
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: donationStatusColors(context, status).dot,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  donationStatusLabel(status, statuses),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+}
+
+/// Line height that leaves room for the tails of Burmese digits above the dots.
+double _calendarDateLineHeight(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(12) * 1.6;
+
+/// Height of one calendar row, growing with the phone's text size.
+double calendarDayCellHeight(BuildContext context) =>
+    _calendarDateLineHeight(context) + 56;
+
+/// Shared day cell for the month calendars: circle, Myanmar date and dots.
+class CalendarDayCell extends StatelessWidget {
+  final int day;
+  final DateTime date;
+  final bool isToday;
+  final bool isPast;
+  final bool isSelected;
+  final int count;
+  final Map<int, int> statusCounts;
+  final bool hasCountOnly;
+  final List<DonationStatusItem> statuses;
+  final VoidCallback? onTap;
+
+  const CalendarDayCell({
+    super.key,
+    required this.day,
+    required this.date,
+    required this.isToday,
+    required this.isPast,
+    required this.isSelected,
+    required this.count,
+    required this.statusCounts,
+    required this.hasCountOnly,
+    this.statuses = const [],
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final Color fillColor;
+    final Color textColor;
+    final BoxBorder? circleBorder;
+    if (isToday) {
+      fillColor = scheme.primary;
+      textColor = scheme.onPrimary;
+      circleBorder = null;
+    } else if (isPast) {
+      fillColor = scheme.surfaceContainerHighest;
+      textColor = scheme.onSurface;
+      circleBorder = null;
+    } else {
+      fillColor = Colors.transparent;
+      textColor = scheme.onSurface;
+      circleBorder = Border.all(color: scheme.outline, width: 1.5);
+    }
+    final mm = myanmarDateFromGregorian(date);
+    final statusSummary = statusCounts.isNotEmpty
+        ? statusCounts.entries
+              .map(
+                (e) =>
+                    '${donationStatusLabel(e.key, statuses)} ${burmeseNumber(e.value)} ခု',
+              )
+              .join('၊ ')
+        : '${burmeseNumber(count)} လှူဒါန်းမှု';
+    final semanticParts = [
+      burmeseDayMonth(date),
+      mm.fullLabel,
+      if (isToday) 'ယနေ့',
+      if (isSelected) 'ရွေးချယ်ထားသည်',
+      statusSummary,
+    ];
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label: semanticParts.join(' · '),
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          children: [
+            const SizedBox(height: 2),
+            // Same height with or without the ring, so every row lines up.
+            SizedBox(
+              height: 42,
+              child: Center(
+                child: Container(
+                  padding: isSelected
+                      ? const EdgeInsets.all(2)
+                      : EdgeInsets.zero,
+                  decoration: isSelected
+                      ? BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: scheme.primary, width: 2),
+                        )
+                      : null,
+                  child: Container(
+                    width: isSelected ? 34 : 38,
+                    height: isSelected ? 34 : 38,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: fillColor,
+                      border: circleBorder,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        toBurmeseDigits('$day'),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: textColor,
+                          fontWeight: isSelected || isToday
+                              ? FontWeight.bold
+                              : FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            // Shrinks only a full or new moon name too wide for a narrow phone.
+            SizedBox(
+              height: _calendarDateLineHeight(context),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  mm.shortLabel,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 12,
+                    height: 1.6,
+                    fontWeight: mm.isSabbath
+                        ? FontWeight.bold
+                        : FontWeight.normal,
+                    color: mm.isSabbath
+                        ? scheme.primary
+                        : scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+            if (statusCounts.isNotEmpty)
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (final s in statusCounts.keys)
+                    Container(
+                      width: 5,
+                      height: 5,
+                      margin: const EdgeInsets.symmetric(horizontal: 1),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: donationStatusColors(context, s).dot,
+                      ),
+                    ),
+                ],
+              )
+            else if (hasCountOnly)
+              Container(
+                width: 5,
+                height: 5,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            else
+              const SizedBox(height: 5),
+          ],
+        ),
+      ),
+    );
+  }
 }

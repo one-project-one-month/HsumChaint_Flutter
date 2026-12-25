@@ -63,17 +63,19 @@ credentials; sessions live in memory and app restarts require login.
 - Donation deletion requires the login permission Donation.Delete. Some backend
   seed scripts do not assign that permission to monks, so deletion stays hidden
   until the backend issues it. Completed donations cannot be deleted or cancelled.
-- The calendar groups dates in UTC using pickupTime, falling back to createdAt.
-  Detail times are displayed in device local time. The API does not expose
-  per-meal morning/noon grouping, member counts on monastery listing DTOs or a
-  separate reviewerNote field; the app does not fabricate those fields.
-- Settings are nullable DateTime values, not time-only values.
-- One-time schedules/settings are sent as UTC ISO timestamps. Recurring requests
-  send StartDate, DayOfMonth, MonthsCount and signed TimeSpan strings offset from
-  the backend's UTC midnight to preserve the selected local calendar day.
-  Missing days (e.g. February 31) are clamped by the backend. Recurrence assumes
-  the device's UTC offset at the selected start date, suitable for Myanmar's
-  fixed timezone; automatic adjustment across daylight-saving changes is not provided.
+- The calendar groups dates in Myanmar time (UTC+06:30) using pickupTime,
+  falling back to createdAt. Detail times are shown in Myanmar time through
+  shared UTC-to-Myanmar and Myanmar-to-UTC helpers; API UTC-instant responses
+  carry a `Z` marker. The API does not expose per-meal morning/noon grouping,
+  member counts on monastery listing DTOs or a separate reviewerNote field; the
+  app does not fabricate those fields.
+- Reminder and pickup/dropoff settings are nullable clock-time DateTime values,
+  not UTC instants. The app shows and picks a time only and saves the chosen
+  clock time unchanged (for example `…T14:00:00Z`).
+- One-time schedules are sent as UTC ISO timestamps. Recurring requests send
+  StartDate, DayOfMonth, MonthsCount, plain clock times (PickupTimeOfDay /
+  DropoffTimeOfDay) and `timeZoneOffsetMinutes: 390` for Myanmar time.
+  Missing days (e.g. February 31) are clamped by the backend.
 - In-app notifications are loaded from the API on screen entry and after changes.
   Background push delivery and polling are not added.
 
